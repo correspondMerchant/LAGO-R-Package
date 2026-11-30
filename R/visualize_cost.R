@@ -88,39 +88,82 @@ visualize_cost <- function(
     default_cost_fxn_type,
     intervention_lower_bounds,
     intervention_upper_bounds) {
-  # input validation
-  stopifnot(
-    "component names must be a character vector." =
-      is.character(component_names),
-    "give at least one component name." =
-      length(component_names) >= 1,
-    "component names must not be missing or empty." =
-      !anyNA(component_names) && all(nzchar(component_names)),
-    "unit costs must be a numeric vector." =
-      is.numeric(unit_costs),
-    "unit costs must all be finite." =
-      all(is.finite(unit_costs)),
-    "unit costs must not be negative." =
-      all(unit_costs >= 0),
-    "unit costs must have the same length as component names." =
-      length(unit_costs) == length(component_names),
-    "default cost function type must be a single character string." =
-      is.character(default_cost_fxn_type) && length(default_cost_fxn_type) == 1,
-    "default cost function type must be either 'linear' or 'cubic'." =
-      default_cost_fxn_type %in% c("linear", "cubic"),
-    "intervention lower bounds must be a numeric vector." =
-      is.numeric(intervention_lower_bounds),
-    "intervention lower bounds must have the same length as component names." =
-      length(intervention_lower_bounds) == length(component_names),
-    "intervention lower bounds must all be finite." =
-      all(is.finite(intervention_lower_bounds)),
-    "intervention upper bounds must be a numeric vector." =
-      is.numeric(intervention_upper_bounds),
-    "intervention upper bounds must have the same length as component names." =
-      length(intervention_upper_bounds) == length(component_names),
-    "intervention upper bounds must all be finite." =
-      all(is.finite(intervention_upper_bounds))
-  )
+  # input validation, in this order, so each check can rely on the ones before
+  if (!is.character(component_names)) {
+    lago_abort("component_names_not_character", "component names must be a character vector.",
+      argument = "component_names", fix = "Give component_names as a character vector."
+    )
+  }
+  if (length(component_names) < 1) {
+    lago_abort("component_names_empty", "give at least one component name.",
+      argument = "component_names", fix = "Give at least one component name."
+    )
+  }
+  if (anyNA(component_names) || !all(nzchar(component_names))) {
+    lago_abort("component_names_missing", "component names must not be missing or empty.",
+      argument = "component_names", fix = "Give every component a name that is not NA or empty."
+    )
+  }
+  if (!is.numeric(unit_costs)) {
+    lago_abort("unit_costs_not_numeric", "unit costs must be a numeric vector.",
+      argument = "unit_costs", fix = "Give unit_costs as a numeric vector."
+    )
+  }
+  if (!all(is.finite(unit_costs))) {
+    lago_abort("unit_costs_not_finite", "unit costs must all be finite.",
+      argument = "unit_costs", fix = "Give every unit cost as a finite number."
+    )
+  }
+  if (!all(unit_costs >= 0)) {
+    lago_abort("unit_costs_negative", "unit costs must not be negative.",
+      argument = "unit_costs", fix = "Give every unit cost as zero or more."
+    )
+  }
+  if (length(unit_costs) != length(component_names)) {
+    lago_abort("unit_costs_length", "unit costs must have the same length as component names.",
+      argument = "unit_costs", fix = "Give one unit cost for each component."
+    )
+  }
+  if (!(is.character(default_cost_fxn_type) && length(default_cost_fxn_type) == 1)) {
+    lago_abort("cost_fxn_type_invalid", "default cost function type must be a single character string.",
+      argument = "default_cost_fxn_type", fix = "Set default_cost_fxn_type to \"linear\" or \"cubic\"."
+    )
+  }
+  if (!default_cost_fxn_type %in% c("linear", "cubic")) {
+    lago_abort("cost_fxn_type_invalid", "default cost function type must be either 'linear' or 'cubic'.",
+      argument = "default_cost_fxn_type", fix = "Set default_cost_fxn_type to \"linear\" or \"cubic\"."
+    )
+  }
+  if (!is.numeric(intervention_lower_bounds)) {
+    lago_abort("bounds_not_numeric", "intervention lower bounds must be a numeric vector.",
+      argument = "intervention_lower_bounds", fix = "Give intervention_lower_bounds as a numeric vector."
+    )
+  }
+  if (length(intervention_lower_bounds) != length(component_names)) {
+    lago_abort("bounds_length", "intervention lower bounds must have the same length as component names.",
+      argument = "intervention_lower_bounds", fix = "Give one lower bound for each component."
+    )
+  }
+  if (!all(is.finite(intervention_lower_bounds))) {
+    lago_abort("bounds_not_finite", "intervention lower bounds must all be finite.",
+      argument = "intervention_lower_bounds", fix = "Give every lower bound as a finite number."
+    )
+  }
+  if (!is.numeric(intervention_upper_bounds)) {
+    lago_abort("bounds_not_numeric", "intervention upper bounds must be a numeric vector.",
+      argument = "intervention_upper_bounds", fix = "Give intervention_upper_bounds as a numeric vector."
+    )
+  }
+  if (length(intervention_upper_bounds) != length(component_names)) {
+    lago_abort("bounds_length", "intervention upper bounds must have the same length as component names.",
+      argument = "intervention_upper_bounds", fix = "Give one upper bound for each component."
+    )
+  }
+  if (!all(is.finite(intervention_upper_bounds))) {
+    lago_abort("bounds_not_finite", "intervention upper bounds must all be finite.",
+      argument = "intervention_upper_bounds", fix = "Give every upper bound as a finite number."
+    )
+  }
   # Named unit costs and bounds are matched to the components by name, as
   # lago_optimization() matches them, and the names are dropped so they do not
   # show up on the returned coefficients.
@@ -135,10 +178,11 @@ visualize_cost <- function(
     intervention_upper_bounds, component_names, "intervention_upper_bounds",
     "component names"
   )
-  stopifnot(
-    "intervention lower bounds must be less than intervention upper bounds." =
-      all(intervention_lower_bounds < intervention_upper_bounds)
-  )
+  if (!all(intervention_lower_bounds < intervention_upper_bounds)) {
+    lago_abort("bounds_order", "intervention lower bounds must be less than intervention upper bounds.",
+      argument = "intervention_lower_bounds", fix = "Give each lower bound below its upper bound."
+    )
+  }
 
   # Build and launch the app. The quit button's observer stores the current cost
   # list in the `lago_cost_list` option and calls stopApp(cost_list), so

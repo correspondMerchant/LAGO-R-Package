@@ -118,7 +118,11 @@ lago_app <- function(data = NULL,
   if (inherits(data, "lago")) {
     args <- attr(data, "lago_call_args")
     if (is.null(args) || !is.data.frame(args$data)) {
-      stop("This `lago` result does not carry the data of its call. Refit it with the current version of the package.", call. = FALSE)
+      lago_abort("lago_result_without_data",
+        "This `lago` result does not carry the data of its call. Refit it with the current version of the package.",
+        argument = "data", fix = "Run lago_optimization() again with the current version of the package and pass its result.",
+        call = NULL
+      )
     }
     start <- .app_spec_from_args(args)
     # the code reads the data back from the result, as the call used it
@@ -126,7 +130,11 @@ lago_app <- function(data = NULL,
     data <- args$data
   }
   if (!is.null(data) && !is.data.frame(data)) {
-    stop("`data` must be a data.frame or a `lago` result, or NULL to start with the BB_data example.", call. = FALSE)
+    lago_abort("app_data_invalid",
+      "`data` must be a data.frame or a `lago` result, or NULL to start with the BB_data example.",
+      argument = "data", fix = "Pass a data frame, a result of lago_optimization(), or NULL.",
+      call = NULL
+    )
   }
   app <- .build_lago_app(data = data, data_name = data_name, start = start)
   on.exit(try(shiny::removeResourcePath("lago_cost_assets"), silent = TRUE), add = TRUE)
