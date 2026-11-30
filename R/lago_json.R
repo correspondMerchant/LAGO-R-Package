@@ -37,11 +37,11 @@
 #'
 #' @param x A result of [lago_optimization()], [lago_sensitivity()] or
 #'   [lago_budget()].
-#' @param confidence_set_rows A boolean. Whether to include the rows of the
-#'   confidence set of a `lago_optimization()` result, which can be many.
-#'   Default `TRUE`.
 #' @param pretty A boolean. Whether to indent the JSON text. Default `FALSE`.
-#' @param ... Passed on to `lago_as_list()`.
+#' @param ... For a `lago_optimization()` result, `confidence_set_rows`, a
+#'   boolean: whether to include the rows of the confidence set, which can be
+#'   many. Default `TRUE`. `lago_to_json()` passes `...` on to
+#'   `lago_as_list()`.
 #' @return `lago_as_list()` gives a list, `lago_to_json()` a JSON string of
 #'   class `"json"`, and `lago_summary_text()` a character string.
 #' @examples

@@ -16,13 +16,12 @@ lago_summary_text(x)
 \item{x}{A result of \code{\link[=lago_optimization]{lago_optimization()}}, \code{\link[=lago_sensitivity]{lago_sensitivity()}} or
 \code{\link[=lago_budget]{lago_budget()}}.}
 
-\item{...}{Passed on to \code{lago_as_list()}.}
+\item{...}{For a \code{lago_optimization()} result, \code{confidence_set_rows}, a
+boolean: whether to include the rows of the confidence set, which can be
+many. Default \code{TRUE}. \code{lago_to_json()} passes \code{...} on to
+\code{lago_as_list()}.}
 
 \item{pretty}{A boolean. Whether to indent the JSON text. Default \code{FALSE}.}
-
-\item{confidence_set_rows}{A boolean. Whether to include the rows of the
-confidence set of a \code{lago_optimization()} result, which can be many.
-Default \code{TRUE}.}
 }
 \value{
 \code{lago_as_list()} gives a list, \code{lago_to_json()} a JSON string of
