@@ -66,7 +66,7 @@ rec_int_processor <- function(
       center_characteristic_coef_names(center_characteristics, coef_mapping)
     ]
     if (anyNA(center_characteristics_coeff)) {
-      stop(paste0(
+      lago_abort("center_characteristic_no_coef", paste0(
         "The center characteristic(s) ",
         paste(
           center_characteristics[is.na(center_characteristics_coeff)],
@@ -74,7 +74,10 @@ rec_int_processor <- function(
         ),
         " have no coefficient in the outcome model, so the recommended ",
         "intervention cannot be computed at the values supplied for them."
-      ))
+      ),
+        argument = "center_characteristics",
+        fix = "Fit the model with every center characteristic, or drop the ones it could not use."
+      )
     }
   }
 
@@ -155,11 +158,14 @@ rec_int_processor <- function(
   if (include_time_effects) {
     period_coefs <- fixed_effect_coefs("period")
     if (length(period_coefs) == 0) {
-      stop(paste0(
+      lago_abort("time_effect_missing", paste0(
         "'include_time_effects' is TRUE but no fixed time effect coefficient ",
         "could be identified in the outcome model. It must be fitted with a ",
         "'period' term, as outcome_model_fitting() builds it."
-      ))
+      ),
+        argument = "include_time_effects",
+        fix = "Fit the model with a period term, or set include_time_effects to FALSE."
+      )
     }
     period_indicators <- time_effect_indicator(
       model, period_coefs, time_effect_optimization_value

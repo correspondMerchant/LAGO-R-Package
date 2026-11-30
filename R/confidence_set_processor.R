@@ -115,12 +115,16 @@ refuse_continuous_na_level <- function(data, columns, include_center_effects,
     if (col %in% cluster_cols) anyNA(lv) else anyNA(lv[-1])
   }, intersect(columns, names(data)))
   if (length(na_level) > 0) {
-    stop(paste0(
+    lago_abort("continuous_na_level", paste0(
       "The confidence set of a continuous outcome cannot use an explicit NA ",
       "level (as from addNA()) in the column(s) ",
       paste0("'", na_level, "'", collapse = ", "), ". Give that level a ",
       "name, or ", way_out, "."
-    ), call. = FALSE)
+    ),
+      argument = "data",
+      fix = "Give the explicit NA level a name, or skip the confidence set.",
+      call = NULL
+    )
   }
   invisible(NULL)
 }

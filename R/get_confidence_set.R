@@ -279,12 +279,15 @@ get_confidence_set <- function(
   component_names <- gsub("`", "", if (include_interaction_terms) main_components else intervention_components)
   if (!is.numeric(rec_int) || length(rec_int) != n_components ||
     !all(is.finite(rec_int))) {
-    stop(paste0(
+    lago_abort("rec_int_invalid", paste0(
       "rec_int must be the recommended intervention, ", n_components,
       " finite number(s), one per ",
       if (include_interaction_terms) "main component" else "intervention component",
       "."
-    ))
+    ),
+      argument = "rec_int",
+      fix = "Give rec_int one finite number per component, such as the rec_int that lago_optimization() returns."
+    )
   }
   # Named values are matched to the components by name, with the rule
   # lago_optimization() uses, see match_by_names(). A single value with a
@@ -293,21 +296,27 @@ get_confidence_set <- function(
   rec_int <- match_by_names(drop_1d_array(rec_int), component_names, "rec_int", component_what)
   # one cost function, and one bound and grid step each, per component
   if (!is.list(cost_list_of_vectors) || length(cost_list_of_vectors) != n_components) {
-    stop(paste0(
+    lago_abort("cost_vectors_length", paste0(
       "cost_list_of_vectors must be a list with one cost vector per component, ",
       n_components, " in all."
-    ))
+    ),
+      argument = "cost_list_of_vectors",
+      fix = "Give cost_list_of_vectors as a list with one cost vector per component."
+    )
   }
   usable_costs <- vapply(cost_list_of_vectors, function(coefficients) {
     is.numeric(coefficients) && length(coefficients) > 0 && all(is.finite(coefficients))
   }, logical(1))
   if (!all(usable_costs)) {
-    stop(paste0(
+    lago_abort("cost_vectors_not_finite", paste0(
       "Each vector in cost_list_of_vectors must hold at least one ",
       "coefficient, and each coefficient must be a finite number, but the ",
       "vector(s) at position(s) ", paste(which(!usable_costs), collapse = ", "),
       " do not. NA, NaN, Inf, -Inf and text are not coefficients."
-    ))
+    ),
+      argument = "cost_list_of_vectors",
+      fix = "Give each cost vector at least one coefficient and make every coefficient a finite number."
+    )
   }
   cost_list_of_vectors <- match_by_names(
     cost_list_of_vectors, component_names, "cost_list_of_vectors", component_what
@@ -320,7 +329,11 @@ get_confidence_set <- function(
   for (size_name in names(sizes)) {
     v <- drop_1d_array(sizes[[size_name]])
     if (!is.numeric(v) || length(v) != n_components || !all(is.finite(v))) {
-      stop(paste0(size_name, " must be ", n_components, " finite number(s), one per component."))
+      lago_abort("component_values_invalid",
+        paste0(size_name, " must be ", n_components, " finite number(s), one per component."),
+        argument = size_name,
+        fix = "Give one finite number per component."
+      )
     }
     sizes[[size_name]] <- match_by_names(v, component_names, size_name, component_what)
   }
@@ -328,19 +341,35 @@ get_confidence_set <- function(
   intervention_upper_bounds <- sizes$intervention_upper_bounds
   confidence_set_grid_step_size <- sizes$confidence_set_grid_step_size
   if (any(intervention_lower_bounds > intervention_upper_bounds)) {
-    stop("Each intervention_lower_bounds must not be above its intervention_upper_bounds.")
+    lago_abort("bounds_order",
+      "Each intervention_lower_bounds must not be above its intervention_upper_bounds.",
+      argument = "intervention_lower_bounds",
+      fix = "Give each lower bound at or below its upper bound."
+    )
   }
   if (any(confidence_set_grid_step_size <= 0)) {
-    stop("confidence_set_grid_step_size must be above 0 for each component.")
+    lago_abort("grid_step_not_positive",
+      "confidence_set_grid_step_size must be above 0 for each component.",
+      argument = "confidence_set_grid_step_size",
+      fix = "Give each component a grid step size above 0."
+    )
   }
   if (!is.numeric(confidence_set_alpha) || length(confidence_set_alpha) != 1 ||
     !is.finite(confidence_set_alpha) || confidence_set_alpha <= 0 ||
     confidence_set_alpha >= 1) {
-    stop("confidence_set_alpha must be a single number between 0 and 1.")
+    lago_abort("alpha_out_of_range",
+      "confidence_set_alpha must be a single number between 0 and 1.",
+      argument = "confidence_set_alpha",
+      fix = "Give confidence_set_alpha as a single number between 0 and 1, such as 0.05."
+    )
   }
   if (!is.numeric(outcome_goal) || length(outcome_goal) != 1 ||
     !is.finite(outcome_goal)) {
-    stop("outcome_goal must be a single finite number.")
+    lago_abort("outcome_goal_invalid",
+      "outcome_goal must be a single finite number.",
+      argument = "outcome_goal",
+      fix = "Give outcome_goal as a single finite number."
+    )
   }
   # one center weight per center the model was fitted with, and the center
   # and period columns as factors on the model's levels, as
@@ -349,13 +378,16 @@ get_confidence_set <- function(
     levels_of <- function(term) fitted_model$xlevels[[term]]
     if (include_center_effects && !is.null(levels_of("center")) &&
       length(center_weights_for_outcome_goal) != length(levels_of("center"))) {
-      stop(paste0(
+      lago_abort("center_weights_length", paste0(
         "center_weights_for_outcome_goal must have one weight per center of ",
         "'fitted_model', ", length(levels_of("center")), " in all (",
         paste0("'", levels_of("center"), "'", collapse = ", "), "), but it has ",
         length(center_weights_for_outcome_goal), ". Its default of 1 is for a ",
         "model without center effects."
-      ))
+      ),
+        argument = "center_weights_for_outcome_goal",
+        fix = "Give one weight per center of the fitted model."
+      )
     }
     # named weights are matched to the model's centers by name, with the rule
     # validate_inputs() uses
@@ -365,13 +397,16 @@ get_confidence_set <- function(
       level_keys <- ifelse(is.na(center_levels), "NA", center_levels)
       name_keys <- ifelse(is.na(weight_names), "NA", weight_names)
       if (anyDuplicated(name_keys) > 0 || !setequal(name_keys, level_keys)) {
-        stop(paste0(
+        lago_abort("center_weights_names", paste0(
           "The names of center_weights_for_outcome_goal must be the centers ",
           "of 'fitted_model', each once: ",
           paste0("'", center_levels, "'", collapse = ", "),
           ". Fix the names, or remove them with unname() to match the ",
           "weights to the centers in this order."
-        ))
+        ),
+          argument = "center_weights_for_outcome_goal",
+          fix = "Name each weight after one center of the fitted model, or remove the names with unname()."
+        )
       }
       center_weights_for_outcome_goal <-
         unname(center_weights_for_outcome_goal[match(level_keys, name_keys)])
@@ -400,15 +435,22 @@ get_confidence_set <- function(
       drop_1d_array(center_characteristics_optimization_values)
     if (!(is.vector(center_characteristics_optimization_values) &&
       is.numeric(center_characteristics_optimization_values))) {
-      stop("center_characteristics_optimization_values must be a numeric vector.")
+      lago_abort("center_characteristic_values_invalid",
+        "center_characteristics_optimization_values must be a numeric vector.",
+        argument = "center_characteristics_optimization_values",
+        fix = "Give one finite number per center characteristic."
+      )
     }
     if (length(center_characteristics_optimization_values) != length(center_characteristics) ||
       !all(is.finite(center_characteristics_optimization_values))) {
-      stop(paste0(
+      lago_abort("center_characteristic_values_invalid", paste0(
         "center_characteristics_optimization_values must be finite numbers, ",
         "one per center characteristic, ", length(center_characteristics),
         " in all. NA, NaN, Inf and -Inf name no center."
-      ))
+      ),
+        argument = "center_characteristics_optimization_values",
+        fix = "Give one finite number per center characteristic."
+      )
     }
     center_characteristics_optimization_values <- match_by_names(
       center_characteristics_optimization_values, center_characteristics,
@@ -471,7 +513,11 @@ get_confidence_set <- function(
   # through lago_optimization(), which is why the link is checked here as well
   # as in validate_inputs().
   if (!link %in% supported_outcome_links()) {
-    stop(unsupported_link_message(link))
+    lago_abort("link_unsupported",
+      unsupported_link_message(link),
+      argument = "link",
+      fix = "Use one of the supported links, logit or identity."
+    )
   }
   # and for the same reason the weights are checked here too, whenever they are
   # used at all. They average the per-center outcomes, so a negative one puts
@@ -645,12 +691,15 @@ get_confidence_set <- function(
     )
     n_periods <- length(time_effect_names)
     if (n_periods == 0) {
-      stop(paste0(
+      lago_abort("time_effect_missing", paste0(
         "'include_time_effects' is TRUE but no fixed time effect coefficient ",
         "could be identified in 'fitted_model'. The model must be fitted with ",
         "a 'period' term, as outcome_model_fitting() builds it, so the ",
         "confidence set can be computed at a single period."
-      ))
+      ),
+        argument = "include_time_effects",
+        fix = "Fit the model with a period term, or set include_time_effects to FALSE."
+      )
     }
     # the confidence set is computed at ONE period, the same one the
     # recommended intervention and the reported estimated outcome are computed
@@ -822,7 +871,7 @@ get_confidence_set <- function(
         unique(column_keys[duplicated(column_keys)])
       )
     )
-    stop(paste0(
+    lago_abort("model_predictor_mismatch", paste0(
       "The coefficients of 'fitted_model' do not match the predictors the ",
       "confidence set is computed over.\n",
       "  ", length(model_coefs), " coefficient(s), ", ncol(new_data),
@@ -833,7 +882,10 @@ get_confidence_set <- function(
       "covariates and the center characteristics passed here. Its factor and ",
       "character terms may expand to several coefficients each. The order of ",
       "its terms does not matter."
-    ))
+    ),
+      argument = "fitted_model",
+      fix = "Fit the model on exactly the predictors passed here, as lago_optimization() does."
+    )
   }
   model_coefs <- model_coefs[coef_positions]
   # an additional covariate glm() could not estimate (NA) adds nothing to the
@@ -852,12 +904,15 @@ get_confidence_set <- function(
   }
   # any other NA coefficient makes every interval NA, so it is refused
   if (anyNA(model_coefs)) {
-    stop(paste0(
+    lago_abort("model_coef_na", paste0(
       "The coefficient(s) ", paste0("'", names(model_coefs)[is.na(model_coefs)], "'", collapse = ", "),
       " of 'fitted_model' could not be estimated by glm() (they are NA), so no ",
       "interval can be computed. They are usually collinear with other ",
       "predictors. Refit the model without the collinear term."
-    ))
+    ),
+      argument = "fitted_model",
+      fix = "Refit the model without the collinear term."
+    )
   }
 
   # get critical value based on the given alpha value
@@ -1149,12 +1204,15 @@ get_confidence_set <- function(
       fitted_values <- model$fitted.values
       # the rows must be the fitted ones (glm() drops a row with a missing value)
       if (n != length(fitted_values) || NROW(outcome_data) != length(fitted_values)) {
-        stop(paste0(
+        lago_abort("fitted_rows_mismatch", paste0(
           "predictors_data and outcome_data must hold the ", length(fitted_values),
           " rows the model was fitted on, but they have ", n, " and ",
           NROW(outcome_data), " rows. Drop the rows listed in ",
           "stats::na.action(fitted_model) first."
-        ))
+        ),
+          argument = "predictors_data",
+          fix = "Pass only the rows the model was fitted on."
+        )
       }
 
       # An NA cluster id has no defined cluster to fold its rows into, so it is
@@ -1177,28 +1235,37 @@ get_confidence_set <- function(
         # supported
         if (!is.list(cluster_ids)) cluster_ids <- list(cluster_ids)
         if (length(cluster_ids) > 2) {
-          stop(paste0(
+          lago_abort("cluster_id_too_many", paste0(
             "cluster_id can hold at most two clustering vectors, but it has ",
             length(cluster_ids), "."
-          ))
+          ),
+            argument = "cluster_id",
+            fix = "Give cluster_id at most two clustering vectors."
+          )
         }
         cluster_vectors <- cluster_ids
         for (cid in cluster_vectors) {
           if (anyNA(cid)) {
-            stop(paste0(
+            lago_abort("cluster_id_missing", paste0(
               "cluster_id contains NA. Every observation must belong to a ",
               "known cluster for the clustered variance, since a missing ",
               "cluster id has no cluster to fold its rows into. Drop the rows ",
               "with a missing cluster id, or assign them a cluster, before ",
               "computing the confidence set."
-            ))
+            ),
+              argument = "cluster_id",
+              fix = "Drop the rows with a missing cluster id, or give them a cluster."
+            )
           }
           if (length(cid) != length(fitted_values)) {
-            stop(paste0(
+            lago_abort("cluster_id_length", paste0(
               "cluster_id must have one entry per fitted row (", length(fitted_values),
               "), but has ", length(cid), ". Drop the rows listed in ",
               "stats::na.action(fitted_model) first."
-            ))
+            ),
+              argument = "cluster_id",
+              fix = "Give cluster_id one entry per row the model was fitted on."
+            )
           }
         }
       }
@@ -1208,10 +1275,13 @@ get_confidence_set <- function(
       if (!is.numeric(prior_weights) || is.complex(prior_weights) ||
         !is.null(dim(prior_weights)) || length(prior_weights) != n ||
         any(!is.finite(prior_weights)) || any(prior_weights < 0)) {
-        stop(paste0(
+        lago_abort("model_weights_invalid", paste0(
           "fitted_model$prior.weights must be a finite nonnegative numeric ",
           "vector with one entry per fitted row."
-        ))
+        ),
+          argument = "fitted_model",
+          fix = "Fit the model with finite weights of 0 or more, one per row."
+        )
       }
       unit_weights <- all(prior_weights == 1)
       # On the identity link a family other than gaussian weights each row by
@@ -1225,10 +1295,13 @@ get_confidence_set <- function(
         identity_weights <- model$weights
         if (!is.numeric(identity_weights) || length(identity_weights) != n ||
           any(!is.finite(identity_weights)) || any(identity_weights < 0)) {
-          stop(paste0(
+          lago_abort("model_weights_invalid", paste0(
             "fitted_model$weights, the working weights of the fit, must be a ",
             "finite nonnegative numeric vector with one entry per fitted row."
-          ))
+          ),
+            argument = "fitted_model",
+            fix = "Fit the model with finite weights of 0 or more, one per row."
+          )
         }
       }
       identity_unit_weights <- all(identity_weights == 1)
@@ -1363,7 +1436,7 @@ get_confidence_set <- function(
     extra_vcov_keys <- setdiff(vcov_keys, column_keys)
     if (anyNA(vcov_positions) || anyDuplicated(vcov_keys) > 0 ||
       length(extra_vcov_keys) > 0) {
-      stop(paste0(
+      lago_abort("predictors_data_columns", paste0(
         "The columns of 'predictors_data' do not match the predictors the ",
         "confidence set is computed over, so the variance-covariance matrix ",
         "built from them cannot be paired with them.\n",
@@ -1385,7 +1458,10 @@ get_confidence_set <- function(
         "fitted on, i.e. 'center' and 'period' where the fixed effects are ",
         "included, the intervention components, the additional covariates and ",
         "the center characteristics. Their order does not matter."
-      ))
+      ),
+        argument = "predictors_data",
+        fix = "Give predictors_data exactly the columns the model was fitted on."
+      )
     }
     vcov_matrix <- vcov_matrix[vcov_positions, vcov_positions, drop = FALSE]
 
@@ -1460,10 +1536,13 @@ get_confidence_set <- function(
     # what is wrong. lago_optimization() validates outcome_type, so this is
     # reachable only through a direct call. reported_ci_prob_all is defaulted
     # below for the same reason: only the binary branch narrows what it reports.
-    stop(paste0(
+    lago_abort("outcome_type_invalid", paste0(
       "'outcome_type' must be either \"binary\" or \"continuous\", not \"",
       outcome_type, "\"."
-    ))
+    ),
+      argument = "outcome_type",
+      fix = "Set outcome_type to binary or continuous."
+    )
   }
 
   # rows whose interval could not be computed (an NA bound) cannot be tested
@@ -1876,7 +1955,7 @@ refuse_non_treatment_coding <- function(model, read_columns) {
   }
   # backticks keep the refit hint valid R for a name such as `my grp`
   hint_names <- ifelse(make.names(wrong) == wrong, wrong, paste0("`", wrong, "`"))
-  stop(paste0(
+  lago_abort("model_contrasts", paste0(
     "The fitted model does not code ",
     paste0(wrong, " (", coding[wrong], ")", collapse = ", "),
     " the way get_confidence_set() reads every factor, character and logical ",
@@ -1886,7 +1965,10 @@ refuse_non_treatment_coding <- function(model, read_columns) {
     "contrasts = list(",
     paste0(hint_names, ' = "contr.treatment"', collapse = ", "),
     "), as lago_optimization() does."
-  ))
+  ),
+    argument = "fitted_model",
+    fix = "Refit the model with treatment contrasts, as lago_optimization() does."
+  )
 }
 
 # the coefficient name each center characteristic stands for, one per
@@ -1904,7 +1986,7 @@ center_characteristic_coef_names <- function(center_characteristics,
   )
   ambiguous <- center_characteristics[lengths(resolved) > 1]
   if (length(ambiguous) > 0) {
-    stop(paste0(
+    lago_abort("center_characteristic_levels", paste0(
       "The center characteristic(s) ", paste(ambiguous, collapse = ", "),
       " expand to more than one coefficient each in the outcome model, which ",
       "means they are factor or character columns with more than two ",
@@ -1914,7 +1996,10 @@ center_characteristic_coef_names <- function(center_characteristics,
       "Center characteristics with more than two levels are not supported: ",
       "please recode them as numeric columns, or as one two-level column per ",
       "level, and pass a value for each."
-    ))
+    ),
+      argument = "center_characteristics",
+      fix = "Recode each center characteristic with more than two levels as a numeric column."
+    )
   }
   unlist(resolved, use.names = FALSE)
 }
@@ -2028,11 +2113,14 @@ time_effect_indicator <- function(model, time_effect_names, period_value) {
   na_level <- length(period_value) == 1 && is.na(period_value) &&
     anyNA(model$xlevels[["period"]])
   if (length(period_value) != 1 || (is.na(period_value) && !na_level)) {
-    stop(paste0(
+    lago_abort("time_effect_value_invalid", paste0(
       "'time_effect_optimization_value' must be a single non-missing value ",
       "identifying the period to compute at when 'include_time_effects' is ",
       "TRUE."
-    ))
+    ),
+      argument = "time_effect_optimization_value",
+      fix = "Give time_effect_optimization_value as a single period of the data."
+    )
   }
   period_levels <- model$xlevels[["period"]]
   wanted <- as.character(period_value)
@@ -2049,14 +2137,17 @@ time_effect_indicator <- function(model, time_effect_names, period_value) {
     shown <- ifelse(is.na(period_levels),
       "NA (an explicit NA level, chosen with NA_character_)", period_levels
     )
-    stop(paste0(
+    lago_abort("time_effect_value_unknown", paste0(
       "'time_effect_optimization_value' (", wanted, ") is not one of the ",
       "periods the outcome model was fitted on, which are ",
       paste(shown, collapse = ", "),
       ". It must be a period with a row the outcome model could use (one with ",
       "every model variable observed and a positive glm weight). Pick another ",
       "period, or fill in the missing values."
-    ))
+    ),
+      argument = "time_effect_optimization_value",
+      fix = "Pick a period the outcome model was fitted on."
+    )
   }
   indicator <- rep(0, length(time_effect_names))
   hits <- which(time_effect_names == paste0("period", wanted))
@@ -2069,12 +2160,15 @@ time_effect_indicator <- function(model, time_effect_names, period_value) {
     # the reference period, which glm() left out of the dummies on purpose
     return(indicator)
   }
-  stop(paste0(
+  lago_abort("time_effect_not_identified", paste0(
     "'time_effect_optimization_value' (", wanted, ") does not identify ",
     "exactly one fixed time effect of the outcome model. Its time effect ",
     "coefficient(s) are ", paste(time_effect_names, collapse = ", "),
     ", plus the reference period, which has no coefficient of its own."
-  ))
+  ),
+    argument = "time_effect_optimization_value",
+    fix = "Pick a period the outcome model was fitted on, and fit the model with a period term."
+  )
 }
 
 # The weighted mean over centers of the probability at each row of new_data, and
