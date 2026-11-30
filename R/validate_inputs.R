@@ -42,15 +42,24 @@ validate_inputs <- function(
     quiet = FALSE) {
   # check if the input data is null
   if (is.null(data)) {
-    stop("The argument 'data' is NULL.")
+    lago_abort("data_null", "The argument 'data' is NULL.",
+      argument = "data",
+      fix = "Pass your trial data as a data frame in data."
+    )
   }
   # check if the input data is a data frame type
   if (!is.data.frame(data)) {
-    stop("The argument 'data' must be a data frame.")
+    lago_abort("data_not_data_frame", "The argument 'data' must be a data frame.",
+      argument = "data",
+      fix = "Convert data to a data frame, for example with as.data.frame()."
+    )
   }
   # check if the input data is empty
   if (nrow(data) == 0 || ncol(data) == 0) {
-    stop("The argument 'data' is empty.")
+    lago_abort("data_empty", "The argument 'data' is empty.",
+      argument = "data",
+      fix = "Pass a data frame with at least one row and one column."
+    )
   }
   # A POSIXlt column is a list of date parts, which complete.cases() and glm()
   # cannot read as one value per row. It is read as the same date-times in
@@ -75,56 +84,80 @@ validate_inputs <- function(
 
   # check if the input data structure is a character type
   if (!is.character(input_data_structure)) {
-    stop("The input_data_structure must be a character string.")
+    lago_abort("not_one_string", "The input_data_structure must be a character string.",
+      argument = "input_data_structure",
+      fix = "Set input_data_structure to \"individual_level\" or \"center_level\"."
+    )
   }
   refuse_not_one_string(input_data_structure, "input_data_structure")
   # check if the input data structure is supported
   if (!(input_data_structure %in% c("individual_level", "center_level"))) {
-    stop(paste(
+    lago_abort("unsupported_option", paste(
       "\ninput_data_structure:", input_data_structure,
       "\ninput_data_structure must be either 'individual_level'",
       "or 'center_level'."
-    ))
+    ),
+      argument = "input_data_structure",
+      fix = "Set input_data_structure to \"individual_level\" or \"center_level\"."
+    )
   }
 
   # check if the outcome name is a character type
   if (!is.character(outcome_name)) {
-    stop("The outcome name must be a character string.")
+    lago_abort("not_one_string", "The outcome name must be a character string.",
+      argument = "outcome_name",
+      fix = "Set outcome_name to the name of the outcome column, such as \"y\"."
+    )
   }
   refuse_not_one_string(outcome_name, "outcome_name")
   # check if the outcome name is empty
   if (nchar(outcome_name) == 0) {
-    stop("The outcome name is empty.")
+    lago_abort("column_not_found", "The outcome name is empty.",
+      argument = "outcome_name",
+      fix = "Set outcome_name to the name of the outcome column in data."
+    )
   }
   # check if the outcome name is one of the columns in the data frame
   if (!(outcome_name %in% names(data))) {
-    stop("The outcome name must be presented in the provided input data.")
+    lago_abort("column_not_found", "The outcome name must be presented in the provided input data.",
+      argument = "outcome_name",
+      fix = "Set outcome_name to one of the column names of data."
+    )
   }
   # an outcome with no observed value leaves nothing to fit or to compare a
   # goal against (its mean with na.rm = TRUE would be NaN)
   if (all(is.na(data[[outcome_name]]))) {
-    stop(paste0(
+    lago_abort("column_all_missing", paste0(
       "The outcome column '", outcome_name, "' has no observed values."
-    ))
+    ),
+      argument = "outcome_name",
+      fix = "Fill in the outcome values, or choose another outcome column."
+    )
   }
 
   # check if the outcome type is a character type
   if (!is.character(outcome_type)) {
-    stop("The outcome type must be a character string.")
+    lago_abort("not_one_string", "The outcome type must be a character string.",
+      argument = "outcome_type",
+      fix = "Set outcome_type to \"binary\" or \"continuous\"."
+    )
   }
   refuse_not_one_string(outcome_type, "outcome_type")
   # check if the outcome type is either continuous or binary
   allowed_outcome_types <- c("continuous", "binary")
   if (!(outcome_type %in% allowed_outcome_types)) {
-    stop(paste(
+    lago_abort("unsupported_option", paste(
       "Outcome type", outcome_type,
       "must be either 'continuous' or 'binary'."
-    ))
+    ),
+      argument = "outcome_type",
+      fix = "Set outcome_type to \"binary\" or \"continuous\"."
+    )
   }
   # a factor or character outcome has no mean to compare the goal against
   outcome_column <- data[[outcome_name]]
   if (!is.numeric(outcome_column) && !is.logical(outcome_column)) {
-    stop(paste0(
+    lago_abort("column_not_numeric", paste0(
       "The outcome column '", outcome_name, "' must be numeric",
       if (outcome_type == "binary") ", with 0 and 1 for a binary outcome",
       ", but it is a ", class(outcome_column)[1], " column. Recode it, for ",
@@ -133,16 +166,22 @@ validate_inputs <- function(
         paste0("as.numeric(data$", outcome_name, " == \"yes\") for yes and no values, or ")
       },
       "as.numeric(as.character(data$", outcome_name, ")) for values written as numbers."
-    ))
+    ),
+      argument = "data",
+      fix = "Recode the outcome column as numbers, with 0 and 1 for a binary outcome."
+    )
   }
   # check if the input data structure is center_level when
   # the outcome type is continuous.
   if (input_data_structure == "center_level") {
     if (outcome_type == "continuous") {
-      stop(paste(
+      lago_abort("center_level_continuous", paste(
         "For continuous outcomes, LAGO requires individual",
         "level data for the optimization step."
-      ))
+      ),
+        argument = "input_data_structure",
+        fix = "Give individual level data with input_data_structure = \"individual_level\" for a continuous outcome."
+      )
     }
   }
 
@@ -158,17 +197,23 @@ validate_inputs <- function(
 
   missing_columns <- setdiff(required_columns, names(data))
   if (length(missing_columns) > 0) {
-    stop(sprintf(
+    lago_abort("column_not_found", sprintf(
       "The following required columns are missing: %s",
       paste(missing_columns, collapse = ", ")
-    ))
+    ),
+      argument = "data",
+      fix = "Add the columns proportion and center_sample_size to data for center level data."
+    )
   }
   # center level data is fitted on its proportion column, so the outcome must be it
   if (input_data_structure == "center_level" && !identical(outcome_name, "proportion")) {
-    stop(paste0(
+    lago_abort("center_level_outcome_name", paste0(
       "For center level data the outcome is the 'proportion' column, so ",
       "outcome_name must be \"proportion\", not \"", outcome_name, "\"."
-    ))
+    ),
+      argument = "outcome_name",
+      fix = "Set outcome_name to \"proportion\" for center level data."
+    )
   }
   # a binary outcome, or the proportion of center level data, is between 0 and
   # 1 on the rows the model fits. The other columns are checked later, so the
@@ -185,7 +230,7 @@ validate_inputs <- function(
   binary_outcome <- outcome_column[binary_rows & !is.na(outcome_column)]
   outside_binary <- binary_outcome[binary_outcome < 0 | binary_outcome > 1]
   if (outcome_type == "binary" && length(outside_binary) > 0) {
-    stop(paste0(
+    lago_abort("outcome_out_of_range", paste0(
       "The outcome column '", outcome_name, "' has values outside 0 to 1, ",
       "such as ", format(outside_binary[1], digits = 10), ". ",
       if (input_data_structure == "center_level") {
@@ -193,22 +238,31 @@ validate_inputs <- function(
       } else {
         "A binary outcome must be between 0 and 1, and is usually 0 or 1."
       }
-    ))
+    ),
+      argument = "data",
+      fix = "Recode the outcome column so that every value is between 0 and 1."
+    )
   }
   if (input_data_structure == "center_level" && "center_sample_size" %in% names(data)) {
     sizes <- data$center_sample_size
     if (!is.numeric(sizes) || any(!is.finite(sizes) & !is.na(sizes)) ||
       any(sizes < 0, na.rm = TRUE)) {
-      stop(paste(
+      lago_abort("center_sample_size_invalid", paste(
         "The 'center_sample_size' column must hold numbers that are finite",
         "and not negative, the number of patients in each row."
-      ))
+      ),
+        argument = "data",
+        fix = "Give center_sample_size as finite patient counts that are zero or more."
+      )
     }
   }
 
   # check if the glm family is a character type
   if (!is.character(glm_family)) {
-    stop("The glm family must be a character string.")
+    lago_abort("not_one_string", "The glm family must be a character string.",
+      argument = "glm_family",
+      fix = "Set glm_family to \"default\", \"binomial\", \"gaussian\" or \"quasibinomial\"."
+    )
   }
   refuse_not_one_string(glm_family, "glm_family")
   # assign default glm_family based on the outcome type
@@ -222,7 +276,10 @@ validate_inputs <- function(
 
   # check if the link option is a character type
   if (!is.character(link)) {
-    stop("The link option must be a character string.")
+    lago_abort("not_one_string", "The link option must be a character string.",
+      argument = "link",
+      fix = "Set link to \"default\", \"logit\" or \"identity\"."
+    )
   }
   refuse_not_one_string(link, "link")
   # check if the provided link option is supported. The set is
@@ -239,7 +296,10 @@ validate_inputs <- function(
   # with no sign anything is wrong, so the link is refused up front instead.
   supported_link_options <- c(supported_outcome_links(), "default")
   if (!(link %in% supported_link_options)) {
-    stop(unsupported_link_message(link))
+    lago_abort("unsupported_option", unsupported_link_message(link),
+      argument = "link",
+      fix = "Set link to \"default\", \"logit\" or \"identity\"."
+    )
   }
   # assign link based on the glm_family
   if (link == "default") {
@@ -253,17 +313,23 @@ validate_inputs <- function(
 
   # check if the outcome goal optimization method is a character type
   if (!is.character(optimization_method)) {
-    stop("The optimization_method must be a character string.")
+    lago_abort("not_one_string", "The optimization_method must be a character string.",
+      argument = "optimization_method",
+      fix = "Set optimization_method to \"numerical\" or \"grid_search\"."
+    )
   }
   refuse_not_one_string(optimization_method, "optimization_method")
   # check if the outcome goal optimization method is one of the defined methods
   optimization_method_list <- c("numerical", "grid_search")
   if (!(optimization_method %in% optimization_method_list)) {
-    stop(paste0(
+    lago_abort("unsupported_option", paste0(
       "optimization_method must be one of the supported methods, ",
       paste0("\"", optimization_method_list, "\"", collapse = " or "),
       ", not \"", optimization_method, "\"."
-    ))
+    ),
+      argument = "optimization_method",
+      fix = "Set optimization_method to \"numerical\" or \"grid_search\"."
+    )
   }
 
   # center level rows are weighted by their center_sample_size
@@ -276,30 +342,42 @@ validate_inputs <- function(
   # check if the provided weights option is numeric
   if (!is.null(weights)) {
     if (!is.numeric(weights)) {
-      stop("The 'weights' option must be a numeric vector.")
+      lago_abort("not_numeric", "The 'weights' option must be a numeric vector.",
+        argument = "weights",
+        fix = "Give weights as a numeric vector with one value per row of data."
+      )
     }
     # check if the provided weights option has the same length as the number of
     # observations. Use nrow(data) rather than length(data[, comp]): the latter
     # returns the observation count for a base data.frame but the column count
     # for a tibble or a single-column drop, so it mis-validates weights.
     if (length(weights) != nrow(data)) {
-      stop(paste0(
+      lago_abort("length_mismatch", paste0(
         "The length of the weights must be the same as the ",
         "number of observations in the provided input data."
-      ))
+      ),
+        argument = "weights",
+        fix = "Give weights one value per row of data."
+      )
     }
     # glm() refuses negative weights. All zero weights are named later, with
     # the rows the model can use.
     # a row with an NA weight is left out of the fit, as glm() leaves it out
     if (any(is.infinite(weights)) || any(weights < 0, na.rm = TRUE)) {
-      stop("The 'weights' must not be negative or infinite.")
+      lago_abort("value_out_of_range", "The 'weights' must not be negative or infinite.",
+        argument = "weights",
+        fix = "Give weights that are finite and zero or more."
+      )
     }
   }
 
   # check if intervention_components is a character vector type
   if (!(is.vector(intervention_components) &&
     is.character(intervention_components))) {
-    stop("Interventions list must be a character vector.")
+    lago_abort("not_character_vector", "Interventions list must be a character vector.",
+      argument = "intervention_components",
+      fix = "Give intervention_components as a character vector of column names, such as c(\"x1\", \"x2\")."
+    )
   }
   # check if intervention_components are all columns in the data frame
   if (!all(intervention_components %in% names(data))) {
@@ -307,7 +385,7 @@ validate_inputs <- function(
       intervention_components[grepl(":", intervention_components, fixed = TRUE)],
       names(data)
     )
-    stop(paste0(
+    lago_abort("column_not_found", paste0(
       "All elements in intervention_components ",
       "must be columns in the data frame.",
       if (length(missing_interactions) > 0) {
@@ -321,7 +399,10 @@ validate_inputs <- function(
           paste(vapply(example, data_column_code, ""), collapse = " * "), "."
         )
       }
-    ))
+    ),
+      argument = "intervention_components",
+      fix = "Give intervention_components that are column names of data."
+    )
   }
   # a column given twice would be counted as two components
   refuse_repeated_columns(intervention_components, "intervention_components")
@@ -340,13 +421,16 @@ validate_inputs <- function(
     logical(1)
   )]
   if (length(all_na_components) > 0) {
-    stop(paste0(
+    lago_abort("column_all_missing", paste0(
       "The intervention component(s) ",
       paste(all_na_components, collapse = ", "),
       " are entirely NA, so glm() would drop every row and they ",
       "cannot enter the model. Remove them from intervention_components ",
       "or supply observed values."
-    ))
+    ),
+      argument = "intervention_components",
+      fix = "Remove the components with no observed values from intervention_components, or fill in their values."
+    )
   }
   # a component is a dose, and glm() would code a non-numeric one as levels
   non_numeric_components <- intervention_components[!vapply(
@@ -355,26 +439,35 @@ validate_inputs <- function(
     logical(1)
   )]
   if (length(non_numeric_components) > 0) {
-    stop(paste0(
+    lago_abort("column_not_numeric", paste0(
       "The intervention component(s) ",
       paste0("'", non_numeric_components, "'", collapse = ", "),
       " must be numeric columns. Recode a yes or no component as 0 and 1, ",
       "for example with as.numeric()."
-    ))
+    ),
+      argument = "intervention_components",
+      fix = "Recode each intervention component in data as a numeric column."
+    )
   }
 
   # check if center_characteristics is a character vector type
   if (length(center_characteristics) > 0) {
     if (!(is.vector(center_characteristics) &&
       is.character(center_characteristics))) {
-      stop("center_characteristics must be a character vector.")
+      lago_abort("not_character_vector", "center_characteristics must be a character vector.",
+        argument = "center_characteristics",
+        fix = "Give center_characteristics as a character vector of column names."
+      )
     }
     # check if center_characteristics are all columns in the data frame
     if (!all(center_characteristics %in% names(data))) {
-      stop(paste0(
+      lago_abort("column_not_found", paste0(
         "All elements in center_characteristics ",
         "must be columns in the data frame."
-      ))
+      ),
+        argument = "center_characteristics",
+        fix = "Give center_characteristics that are column names of data."
+      )
     }
     # a characteristic given twice would be fitted and set twice
     refuse_repeated_columns(center_characteristics, "center_characteristics")
@@ -384,10 +477,13 @@ validate_inputs <- function(
     # is a numeric vector type
     if (!(is.vector(center_characteristics_optimization_values) &&
       is.numeric(center_characteristics_optimization_values))) {
-      stop(paste0(
+      lago_abort("not_numeric", paste0(
         "center_characteristics_optimization_values ",
         "must be a numeric vector."
-      ))
+      ),
+        argument = "center_characteristics_optimization_values",
+        fix = "Give one number for each center characteristic."
+      )
     }
     # check if center_characteristics_optimization_values is not null
     if (is.null(center_characteristics_optimization_values)) {
@@ -403,18 +499,24 @@ validate_inputs <- function(
     # as the length of center_characteristics
     if (length(center_characteristics) !=
       length(center_characteristics_optimization_values)) {
-      stop(paste(
+      lago_abort("length_mismatch", paste(
         "The length of center_characteristics must be the",
         "same as the length of",
         "center_characteristics_optimization_values."
-      ))
+      ),
+        argument = "center_characteristics_optimization_values",
+        fix = "Give one value for each center characteristic."
+      )
     }
     # a missing or infinite value names no center, and glm() cannot use it
     if (any(!is.finite(center_characteristics_optimization_values))) {
-      stop(paste(
+      lago_abort("value_not_finite", paste(
         "center_characteristics_optimization_values must be finite numbers,",
         "one per center characteristic. NA, NaN, Inf and -Inf name no center."
-      ))
+      ),
+        argument = "center_characteristics_optimization_values",
+        fix = "Replace each NA or infinite value with a finite number."
+      )
     }
     center_characteristics_optimization_values <- match_by_names(
       center_characteristics_optimization_values, center_characteristics,
@@ -441,36 +543,48 @@ validate_inputs <- function(
   # check whether the include_center_effects indicator is boolean
   if (!is.logical(include_center_effects) || length(include_center_effects) != 1 ||
     is.na(include_center_effects)) {
-    stop("The include_center_effects indicator must be a boolean.")
+    lago_abort("not_true_false", "The include_center_effects indicator must be a boolean.",
+      argument = "include_center_effects",
+      fix = "Set include_center_effects to TRUE or FALSE."
+    )
   }
 
   # check whether center_characteristics and center effects are both included
   if (include_center_effects && !is.null(center_characteristics)) {
-    stop(paste(
+    lago_abort("center_effects_with_characteristics", paste(
       "Fixed center effects and center characteristics cannot be",
       "both included in the outcome model. Pick one: set",
       "include_center_effects = FALSE to use the center characteristics, or",
       "remove center_characteristics to use the center effects."
-    ))
+    ),
+      argument = "include_center_effects",
+      fix = "Set include_center_effects = FALSE, or remove center_characteristics."
+    )
   }
 
   # check if the input data has the "center" column if
   # include_center_effects is TRUE
   if (include_center_effects) {
     if (!"center" %in% names(data)) {
-      stop(paste(
+      lago_abort("column_not_found", paste(
         "To include fixed center effects in the outcome model",
         "please make sure that the input data has a 'center'",
         "column to identify facilities."
-      ))
+      ),
+        argument = "data",
+        fix = "Add a center column to data, or set include_center_effects = FALSE."
+      )
     }
     # refused here, as the center weights below would otherwise fail with an unclear message
     if (all(is.na(data$center))) {
-      stop(paste0(
+      lago_abort("column_all_missing", paste0(
         "Fixed center effects need at least two centers, but the data has no ",
         "observed center. Fill in the center column, or set ",
         "include_center_effects = FALSE."
-      ))
+      ),
+        argument = "data",
+        fix = "Fill in the center column, or set include_center_effects = FALSE."
+      )
     }
     # if "center" column of the input data is not a factor,
     # change it to factor and print a warning message
@@ -499,25 +613,34 @@ validate_inputs <- function(
   if (!is.null(center_weights_for_outcome_goal)) {
     # check if include center effects is set to FALSE
     if (!include_center_effects) {
-      stop(paste(
+      lago_abort("center_effects_needed", paste(
         "'include_center_effects' must be set to TRUE,",
         "for values of 'center_weights_for_outcome_goal'",
         "to be used."
-      ))
+      ),
+        argument = "include_center_effects",
+        fix = "Set include_center_effects = TRUE, or remove center_weights_for_outcome_goal."
+      )
     }
     # check if center_weights_for_outcome_goal is a numeric vector
     if (!is.numeric(center_weights_for_outcome_goal)) {
-      stop(paste("center_weights_for_outcome_goal must be a numeric vector."))
+      lago_abort("not_numeric", paste("center_weights_for_outcome_goal must be a numeric vector."),
+        argument = "center_weights_for_outcome_goal",
+        fix = "Give one numeric weight for each center."
+      )
     }
     # check if center_weights_for_outcome_goal has the same length as the
     # number of facilities provided in the input data
     # the centers present (a missing center id is not a facility)
     n_facilities <- nlevels(data$center)
     if (length(center_weights_for_outcome_goal) != n_facilities) {
-      stop(paste(
+      lago_abort("length_mismatch", paste(
         "The length of center_weights_for_outcome_goal must match",
         "the number of unique facilities in the input data."
-      ))
+      ),
+        argument = "center_weights_for_outcome_goal",
+        fix = "Give one weight for each center in the center column."
+      )
     }
     # named weights are matched to the centers by name, not by position
     weight_names <- names(center_weights_for_outcome_goal)
@@ -527,13 +650,16 @@ validate_inputs <- function(
       level_keys <- ifelse(is.na(center_levels), "NA", center_levels)
       name_keys <- ifelse(is.na(weight_names), "NA", weight_names)
       if (anyDuplicated(name_keys) > 0 || !setequal(name_keys, level_keys)) {
-        stop(paste0(
+        lago_abort("names_mismatch", paste0(
           "The names of center_weights_for_outcome_goal must be the centers ",
           "in the 'center' column, each once: ",
           paste0("'", center_levels, "'", collapse = ", "),
           ". Fix the names, or remove them with unname() to match the ",
           "weights to the centers in this order."
-        ))
+        ),
+          argument = "center_weights_for_outcome_goal",
+          fix = "Name each weight by its center, or remove the names with unname()."
+        )
       }
       center_weights_for_outcome_goal <-
         unname(center_weights_for_outcome_goal[match(level_keys, name_keys)])
@@ -561,11 +687,14 @@ validate_inputs <- function(
           )
           no_size <- names(center_sizes)[is.na(center_sizes)]
           if (length(no_size) > 0) {
-            stop(paste0(
+            lago_abort("center_sample_size_invalid", paste0(
               "center_sample_size is missing for every row of the center(s) ",
               paste0("'", no_size, "'", collapse = ", "), ", so they have no ",
               "size to weight them by. Fill in their sample size, or drop them."
-            ))
+            ),
+              argument = "data",
+              fix = "Fill in center_sample_size for these centers, or drop their rows."
+            )
           }
           total_sample_size <- sum(center_sizes)
         } else if (input_data_structure == "individual_level") {
@@ -582,18 +711,24 @@ validate_inputs <- function(
             as.character(center_effects_optimization_values)
         }
         if (!is.character(center_effects_optimization_values)) {
-          stop(paste(
+          lago_abort("not_one_string", paste(
             "center_effects_optimization_values must be a character string",
             "naming one center."
-          ))
+          ),
+            argument = "center_effects_optimization_values",
+            fix = "Give center_effects_optimization_values as one center name from the center column."
+          )
         }
         if (length(center_effects_optimization_values) != 1) {
-          stop("center_effects_optimization_values must be a single center name.")
+          lago_abort("not_one_string", "center_effects_optimization_values must be a single center name.",
+            argument = "center_effects_optimization_values",
+            fix = "Give center_effects_optimization_values as one center name from the center column."
+          )
         }
         # the levels, so a missing center without an explicit NA level is not a center
         if (!center_effects_optimization_values %in% levels(data$center)) {
           missing_name <- is.na(center_effects_optimization_values)
-          stop(paste0(
+          lago_abort("center_not_found", paste0(
             "center_effects_optimization_values (",
             if (missing_name) "NA_character_" else center_effects_optimization_values,
             ") must be one of the centers in the 'center' column: ",
@@ -604,7 +739,10 @@ validate_inputs <- function(
                 "explicit level with addNA()."
               )
             }
-          ))
+          ),
+            argument = "center_effects_optimization_values",
+            fix = "Give one of the centers in the center column."
+          )
         }
         # by level, so an explicit NA level keeps its place among the centers
         center_weights_for_outcome_goal <- as.numeric(
@@ -674,13 +812,19 @@ validate_inputs <- function(
   # check if include_time_effects is logical
   if (!is.logical(include_time_effects) || length(include_time_effects) != 1 ||
     is.na(include_time_effects)) {
-    stop(paste("'include_time_effects' must be TRUE or FALSE."))
+    lago_abort("not_true_false", paste("'include_time_effects' must be TRUE or FALSE."),
+      argument = "include_time_effects",
+      fix = "Set include_time_effects to TRUE or FALSE."
+    )
   }
   family_object <- switch(glm_family,
     "binomial" = binomial(link = link),
     "gaussian" = gaussian(link = link),
     "quasibinomial" = quasibinomial(link = link),
-    stop(paste("Unsupported glm_family:", glm_family))
+    lago_abort("unsupported_option", paste("Unsupported glm_family:", glm_family),
+      argument = "glm_family",
+      fix = "Set glm_family to \"default\", \"binomial\", \"gaussian\" or \"quasibinomial\"."
+    )
   )
 
 
@@ -688,11 +832,14 @@ validate_inputs <- function(
   if (include_time_effects) {
     # the input data must have a 'period' column
     if (!"period" %in% names(data)) {
-      stop(paste(
+      lago_abort("column_not_found", paste(
         "To include fixed time effects in the outcome model,",
         "please make sure that the input data has a 'period'",
         "column to identify time period."
-      ))
+      ),
+        argument = "data",
+        fix = "Add a period column to data, or set include_time_effects = FALSE."
+      )
     }
     # an explicit NA level, as from addNA(), is a period that NA selects
     has_na_period <- is.factor(data$period) && anyNA(levels(data$period))
@@ -707,7 +854,7 @@ validate_inputs <- function(
         (value_is_na && is.logical(time_effect_optimization_value))) ||
       length(time_effect_optimization_value) != 1 ||
       (value_is_na && !has_na_period)) {
-      stop(paste(
+      lago_abort("time_effect_value_invalid", paste(
         "'include_time_effects' is set to TRUE,",
         "'time_effect_optimization_value' must be provided,",
         "and it must be one period: a number, or the label of a period",
@@ -718,7 +865,10 @@ validate_inputs <- function(
             "explicit level of a factor 'period' column, made with addNA()."
           )
         }
-      ))
+      ),
+        argument = "time_effect_optimization_value",
+        fix = "Set time_effect_optimization_value to one period from the period column."
+      )
     }
     # a date-time is labeled in the time zone of the period column, as its
     # levels are, so the same instant in another time zone is the same period
@@ -758,7 +908,10 @@ validate_inputs <- function(
 
   if (!is.logical(include_interaction_terms) ||
     length(include_interaction_terms) != 1 || is.na(include_interaction_terms)) {
-    stop("'include_interaction_terms' must be TRUE or FALSE.")
+    lago_abort("not_true_false", "'include_interaction_terms' must be TRUE or FALSE.",
+      argument = "include_interaction_terms",
+      fix = "Set include_interaction_terms to TRUE or FALSE."
+    )
   }
   # the component columns as they are named in the data, before an interaction
   # term is quoted for the model formula below
@@ -768,33 +921,45 @@ validate_inputs <- function(
     # check if interaction terms are included in intervention_components
     # and follow the correct naming scheme
     if (!any(grepl(":", intervention_components, fixed = TRUE))) {
-      stop(paste(
+      lago_abort("interaction_terms_missing", paste(
         "Please make sure the interaction terms are included",
         "as part of the 'intervention_components', and the interaction terms",
         "need to have the format of 'X1:X5' "
-      ))
+      ),
+        argument = "intervention_components",
+        fix = "Add interaction terms such as \"x1:x2\" to intervention_components, or set include_interaction_terms = FALSE."
+      )
     }
 
     # if so, check if main_components is null
     if (is.null(main_components)) {
-      stop(paste(
+      lago_abort("main_components_missing", paste(
         "'main_components' must be defined as a character vector",
         "if interaction terms are",
         "included in 'intervention_components'."
-      ))
+      ),
+        argument = "main_components",
+        fix = "Give main_components, the components without interaction terms, such as c(\"x1\", \"x2\")."
+      )
     }
     # check if main_components is a character vector
     if (!is.character(main_components)) {
-      stop(paste("'main_components' must be a character vector."))
+      lago_abort("not_character_vector", paste("'main_components' must be a character vector."),
+        argument = "main_components",
+        fix = "Give main_components as a character vector of column names."
+      )
     }
 
     # if not null, check if main_components have the correct naming scheme
     if (any(grepl(":", main_components, fixed = TRUE))) {
-      stop(paste(
+      lago_abort("interaction_in_main_components", paste(
         "Interaction terms should be included as part of the",
         "'intervention_components', not part of the",
         "'main_components'."
-      ))
+      ),
+        argument = "main_components",
+        fix = "Remove the interaction terms from main_components and keep them in intervention_components."
+      )
     }
 
     refuse_repeated_columns(main_components, "main_components")
@@ -802,22 +967,28 @@ validate_inputs <- function(
     # column against their product, so they must be numeric columns
     missing_main <- main_components[!main_components %in% names(data)]
     if (length(missing_main) > 0) {
-      stop(paste0(
+      lago_abort("column_not_found", paste0(
         "With interaction terms, all elements in the main_components must be ",
         "columns in the data frame, but ",
         paste0("'", missing_main, "'", collapse = ", "), " are not."
-      ))
+      ),
+        argument = "main_components",
+        fix = "Give main_components that are column names of data."
+      )
     }
     non_numeric_main <- main_components[!vapply(
       main_components, function(component) is.numeric(data[[component]]),
       logical(1)
     )]
     if (length(non_numeric_main) > 0) {
-      stop(paste0(
+      lago_abort("column_not_numeric", paste0(
         "The main component(s) ",
         paste0("'", non_numeric_main, "'", collapse = ", "),
         " must be numeric columns."
-      ))
+      ),
+        argument = "main_components",
+        fix = "Recode each main component in data as a numeric column."
+      )
     }
 
     # check if interaction terms can be found in the main_components
@@ -831,11 +1002,14 @@ validate_inputs <- function(
     }
     interaction_check_results <- sapply(intervention_components, check_term)
     if (!all(interaction_check_results)) {
-      stop(paste(
+      lago_abort("interaction_parts_not_main", paste(
         "Each component of 'intervention_components' including",
         "interaction terms (separated by ':')",
         "must be present in 'main_components'."
-      ))
+      ),
+        argument = "main_components",
+        fix = "Add each part of every interaction term to main_components."
+      )
     }
 
     # add backticks to interactions terms in intervention components
@@ -848,10 +1022,13 @@ validate_inputs <- function(
     # if interaction terms are not included, then the intervention
     # components shouldn't have ":" in their names
     if (any(grepl(":", intervention_components, fixed = TRUE))) {
-      stop(paste(
+      lago_abort("interaction_terms_off", paste(
         "':' is found in the intervention_components,",
         "did you mean to set include_interaction_terms to TRUE?"
-      ))
+      ),
+        argument = "include_interaction_terms",
+        fix = "Set include_interaction_terms = TRUE, or remove the terms with a colon from intervention_components."
+      )
     }
   }
 
@@ -859,14 +1036,20 @@ validate_inputs <- function(
   if (length(additional_covariates) > 0) {
     if (!(is.vector(additional_covariates) &&
       is.character(additional_covariates))) {
-      stop("additional_covariates must be a character vector.")
+      lago_abort("not_character_vector", "additional_covariates must be a character vector.",
+        argument = "additional_covariates",
+        fix = "Give additional_covariates as a character vector of column names."
+      )
     }
     # check if additional_covariates are all columns in the data frame
     if (!all(additional_covariates %in% names(data))) {
-      stop(paste0(
+      lago_abort("column_not_found", paste0(
         "All elements in additional_covariates ",
         "must be columns in the data frame."
-      ))
+      ),
+        argument = "additional_covariates",
+        fix = "Give additional_covariates that are column names of data."
+      )
     }
     refuse_repeated_columns(additional_covariates, "additional_covariates")
     # refuse any additional covariate whose column is entirely NA. glm()'s
@@ -882,13 +1065,16 @@ validate_inputs <- function(
       logical(1)
     )]
     if (length(all_na_covariates) > 0) {
-      stop(paste0(
+      lago_abort("column_all_missing", paste0(
         "The additional covariate(s) ",
         paste(all_na_covariates, collapse = ", "),
         " are entirely NA, so glm() would drop every row and they ",
         "cannot enter the model. Remove them from additional_covariates ",
         "or supply observed values."
-      ))
+      ),
+        argument = "additional_covariates",
+        fix = "Remove the covariates with no observed values from additional_covariates, or fill in their values."
+      )
     }
   }
 
@@ -902,21 +1088,27 @@ validate_inputs <- function(
   # ..1 and ... pass make.names() but are reserved, so a formula cannot use them
   reserved_names <- model_names[grepl("^[.][.]([.]|[0-9]+)$", model_names)]
   if (length(reserved_names) > 0) {
-    stop(paste0(
+    lago_abort("column_name_invalid", paste0(
       "The column name(s) ", paste0("'", reserved_names, "'", collapse = ", "),
       " are reserved in R, so they cannot be used in the outcome model ",
       "formula. Rename them, for example to ",
       paste0("'X", reserved_names, "'", collapse = ", "), "."
-    ))
+    ),
+      argument = "data",
+      fix = "Rename these columns in data to valid R names."
+    )
   }
   bad_names <- model_names[make.names(model_names) != model_names]
   if (length(bad_names) > 0) {
-    stop(paste0(
+    lago_abort("column_name_invalid", paste0(
       "The column name(s) ", paste0("'", bad_names, "'", collapse = ", "),
       " are not valid R names, so they cannot be used in the outcome model ",
       "formula. Rename them, for example with make.names(), which gives ",
       paste0("'", make.names(bad_names), "'", collapse = ", "), "."
-    ))
+    ),
+      argument = "data",
+      fix = "Rename these columns in data to valid R names, for example with make.names()."
+    )
   }
   # the confidence set has a column for each component and center
   # characteristic, next to its own columns with these names
@@ -926,14 +1118,17 @@ validate_inputs <- function(
     confidence_set_columns
   )
   if (length(clashing_names) > 0) {
-    stop(paste0(
+    lago_abort("column_name_clash", paste0(
       "The column name(s) ", paste0("'", clashing_names, "'", collapse = ", "),
       " cannot be used for an intervention component or a center ",
       "characteristic, because the confidence set has its own columns named ",
       paste0("'", confidence_set_columns, "'", collapse = ", "),
       ". Rename the column(s) in the data, for example to ",
       paste0("'", clashing_names, "_value'", collapse = ", "), "."
-    ))
+    ),
+      argument = "data",
+      fix = "Rename these columns in data, for example by adding _value to their names."
+    )
   }
 
   # A column can have one role in the model. A characteristic that is also a
@@ -947,14 +1142,17 @@ validate_inputs <- function(
   role_columns <- unlist(lapply(roles, unique), use.names = FALSE)
   shared_columns <- unique(role_columns[duplicated(role_columns)])
   if (length(shared_columns) > 0) {
-    stop(paste0(
+    lago_abort("column_multiple_roles", paste0(
       "Each column can have only one role in the outcome model, but ",
       paste(vapply(shared_columns, function(column) {
         in_roles <- names(roles)[vapply(roles, function(r) column %in% r, logical(1))]
         paste0("'", column, "' is ", paste(in_roles, collapse = " and "))
       }, character(1)), collapse = ", and "),
       ". Remove it from all but one of them."
-    ))
+    ),
+      argument = NULL,
+      fix = "Give each column only one role in the outcome model."
+    )
   }
 
   # the columns the outcome model is fitted on, and the glm weights of its rows
@@ -978,11 +1176,14 @@ validate_inputs <- function(
     names(data)[duplicated(names(data))]
   )
   if (length(repeated_data_columns) > 0) {
-    stop(paste0(
+    lago_abort("duplicate_data_columns", paste0(
       "The data has more than one column named ",
       paste0("'", repeated_data_columns, "'", collapse = ", "),
       ". Rename or remove the extra columns, so the model uses the one you mean."
-    ))
+    ),
+      argument = "data",
+      fix = "Rename or remove the extra columns that share a name in data."
+    )
   }
   observed_weight <- if (is.null(fit_weights)) TRUE else !is.na(fit_weights)
   base_rows <- stats::complete.cases(data[base_columns]) & observed_weight
@@ -995,12 +1196,15 @@ validate_inputs <- function(
       )]),
       if (input_data_structure != "center_level" && anyNA(weights)) "'weights'"
     )
-    stop(paste0(
+    lago_abort("no_complete_rows", paste0(
       "No row has every model variable and its glm weight observed, so the ",
       "outcome model cannot be fitted. The values with missing entries are ",
       paste(with_missing, collapse = ", "), ". Fill in the missing values, or ",
       "remove a column from the model."
-    ))
+    ),
+      argument = "data",
+      fix = "Fill in the missing values, or remove a column from the model."
+    )
   }
   # the rows glm() keeps, and among them the rows it fits, with a positive weight
   complete_rows <- base_rows
@@ -1022,12 +1226,15 @@ validate_inputs <- function(
     is.numeric(data[[column]]) && any(is.infinite(data[[column]][complete_rows]))
   }, unique(c(base_columns, main_components)))
   if (length(infinite_columns) > 0) {
-    stop(paste0(
+    lago_abort("column_infinite", paste0(
       "The column(s) ", paste0("'", infinite_columns, "'", collapse = ", "),
       " hold Inf or -Inf on rows the outcome model uses, which it cannot do. ",
       "Replace those values with finite numbers, or with NA to leave their ",
       "rows out."
-    ))
+    ),
+      argument = "data",
+      fix = "Replace each Inf or -Inf in these columns with a finite number or NA."
+    )
   }
   # the outcome values the model fits, on the rows with a positive weight
   fitted_outcome <- outcome_column[fitted_rows & !is.na(outcome_column)]
@@ -1044,13 +1251,16 @@ validate_inputs <- function(
       if (!(is.factor(x) || is.character(x) || is.logical(x))) next
       values <- unique(as.character(x[complete_rows]))
       if (length(values) < 2) {
-        stop(paste0(
+        lago_abort("column_single_value", paste0(
           "The ", role, " '", column, "' has only the value '", values,
           "' on the rows the outcome model can use, so the model cannot ",
           "estimate its effect. Remove it from ",
           if (role == "additional covariate") "additional_covariates" else "center_characteristics",
           ", or add data with another value."
-        ))
+        ),
+          argument = if (role == "additional covariate") "additional_covariates" else "center_characteristics",
+          fix = "Remove the column from the model, or add data with another value."
+        )
       }
     }
   }
@@ -1074,7 +1284,7 @@ validate_inputs <- function(
     mismatch <- rows[difference > tolerance]
     if (length(mismatch) > 0) {
       row <- mismatch[1]
-      stop(paste0(
+      lago_abort("interaction_column_mismatch", paste0(
         "The interaction column '", term, "' must hold the product ",
         paste(parts, collapse = " * "), ", but in row ", row, " it is ",
         format(data[[term]][row], digits = 10), " while the product is ",
@@ -1082,7 +1292,10 @@ validate_inputs <- function(
         "that product, so the recommendation would be wrong. Set it with ",
         data_column_code(term), " <- ",
         paste(vapply(parts, data_column_code, ""), collapse = " * "), "."
-      ))
+      ),
+        argument = "data",
+        fix = "Set the interaction column to the product of its components."
+      )
     }
   }
 
@@ -1100,11 +1313,17 @@ validate_inputs <- function(
   # numerical vectors
   if (!(is.vector(intervention_lower_bounds) &&
     is.numeric(intervention_lower_bounds))) {
-    stop("intervention_lower_bounds must be a numeric vector.")
+    lago_abort("not_numeric", "intervention_lower_bounds must be a numeric vector.",
+      argument = "intervention_lower_bounds",
+      fix = "Give intervention_lower_bounds as a numeric vector with one value per component."
+    )
   }
   if (!(is.vector(intervention_upper_bounds) &&
     is.numeric(intervention_upper_bounds))) {
-    stop("intervention_upper_bounds must be a numeric vector.")
+    lago_abort("not_numeric", "intervention_upper_bounds must be a numeric vector.",
+      argument = "intervention_upper_bounds",
+      fix = "Give intervention_upper_bounds as a numeric vector with one value per component."
+    )
   }
 
   # check if the dimension of intervention_lower_bounds matches
@@ -1116,27 +1335,36 @@ validate_inputs <- function(
       (include_interaction_terms &&
         (length(intervention_lower_bounds) != length(main_components)))
   ) {
-    stop(paste(
+    lago_abort("length_mismatch", paste(
       "Without interaction terms,",
       "the lengths of 'intervention_lower_bounds' and",
       "'intervention_components' must be the same.",
       "With interaction terms,",
       "the lengths of 'intervention_lower_bounds' and",
       "'main_components' must be the same."
-    ))
+    ),
+      argument = "intervention_lower_bounds",
+      fix = "Give one lower bound for each component, or for each main component with interaction terms."
+    )
   }
 
   # check if lower bounds list and upper bounds list have the same length,
   # and if the lower bounds are <= upper bounds respectively
   if (length(intervention_lower_bounds) != length(intervention_upper_bounds)) {
-    stop("The lengths of lower and upper bounds must be the same.")
+    lago_abort("length_mismatch", "The lengths of lower and upper bounds must be the same.",
+      argument = "intervention_upper_bounds",
+      fix = "Give as many upper bounds as lower bounds."
+    )
   }
   if (!all(is.finite(intervention_lower_bounds)) ||
     !all(is.finite(intervention_upper_bounds))) {
-    stop(paste(
+    lago_abort("value_not_finite", paste(
       "intervention_lower_bounds and intervention_upper_bounds must be finite",
       "numbers, one per component. NA, NaN, Inf and -Inf are not bounds."
-    ))
+    ),
+      argument = if (all(is.finite(intervention_lower_bounds))) "intervention_upper_bounds" else "intervention_lower_bounds",
+      fix = "Give finite numbers as bounds."
+    )
   }
   intervention_lower_bounds <- match_by_names(
     intervention_lower_bounds, per_component, "intervention_lower_bounds",
@@ -1147,19 +1375,25 @@ validate_inputs <- function(
     per_component_what
   )
   if (any(intervention_lower_bounds < 0)) {
-    stop("The intervention must have non-negative values only.")
+    lago_abort("bounds_negative", "The intervention must have non-negative values only.",
+      argument = "intervention_lower_bounds",
+      fix = "Give lower bounds that are zero or more."
+    )
   }
   invalid_indices <- which(intervention_upper_bounds <
     intervention_lower_bounds)
   if (length(invalid_indices) > 0) {
-    stop(paste(
+    lago_abort("bounds_order", paste(
       "Invalid bounds at position(s):",
       paste(invalid_indices, collapse = ", "),
       paste0(
         "\nUpper bounds for the interventions must be greater ",
         "than or equal to the lower bounds."
       )
-    ))
+    ),
+      argument = "intervention_upper_bounds",
+      fix = "Give each upper bound at or above its lower bound."
+    )
   }
 
   # check if lower bounds and upper bounds make sense by checking the min and
@@ -1191,10 +1425,16 @@ validate_inputs <- function(
   if (!is.null(unit_costs)) {
     # check if unit_costs is a numeric vector
     if (!is.numeric(unit_costs)) {
-      stop("unit_costs must be a numeric vector.")
+      lago_abort("not_numeric", "unit_costs must be a numeric vector.",
+        argument = "unit_costs",
+        fix = "Give unit_costs as a numeric vector with one cost per component."
+      )
     }
     if (any(!is.finite(unit_costs)) || any(unit_costs < 0)) {
-      stop("unit_costs must be finite and not negative.")
+      lago_abort("value_out_of_range", "unit_costs must be finite and not negative.",
+        argument = "unit_costs",
+        fix = "Give unit costs that are finite and zero or more."
+      )
     }
     # check if the dimension of unit_costs matches
     # the dimension of intervention_components or the dimension
@@ -1205,30 +1445,39 @@ validate_inputs <- function(
         (include_interaction_terms &&
           (length(unit_costs) != length(main_components)))
     ) {
-      stop(paste(
+      lago_abort("length_mismatch", paste(
         "Without interaction terms,",
         "the lengths of 'unit_costs' and",
         "'intervention_components' must be the same.",
         "With interaction terms,",
         "the lengths of 'unit_costs' and",
         "'main_components' must be the same."
-      ))
+      ),
+        argument = "unit_costs",
+        fix = "Give one unit cost for each component, or for each main component with interaction terms."
+      )
     }
     unit_costs <- match_by_names(
       drop_1d_array(unit_costs), per_component, "unit_costs", per_component_what
     )
     # check if default_cost_fxn_type is valid
     if (!is.character(default_cost_fxn_type)) {
-      stop("default_cost_fxn_type must be a character string.")
+      lago_abort("not_one_string", "default_cost_fxn_type must be a character string.",
+        argument = "default_cost_fxn_type",
+        fix = "Set default_cost_fxn_type to \"linear\" or \"cubic\"."
+      )
     }
     refuse_not_one_string(default_cost_fxn_type, "default_cost_fxn_type")
     # check if default_cost_fxn_type is one of the supported types
     supported_cost_fxn_types <- c("linear", "cubic")
     if (!(default_cost_fxn_type %in% supported_cost_fxn_types)) {
-      stop(sprintf(
+      lago_abort("unsupported_option", sprintf(
         "default_cost_fxn_type must be one of the supported types. The supported types are: %s.",
         paste(supported_cost_fxn_types, collapse = ", ")
-      ))
+      ),
+        argument = "default_cost_fxn_type",
+        fix = "Set default_cost_fxn_type to \"linear\" or \"cubic\"."
+      )
     }
     # the dose each unit cost was measured at pins the cubic cost there. With a
     # cost list the doses are ignored, as said below.
@@ -1243,20 +1492,26 @@ validate_inputs <- function(
       unit_cost_doses <- drop_1d_array(unit_cost_doses)
       if (!is.numeric(unit_cost_doses) || length(unit_cost_doses) != length(unit_costs) ||
         any(!is.finite(unit_cost_doses))) {
-        stop(paste(
+        lago_abort("unit_cost_doses_invalid", paste(
           "unit_cost_doses must be a finite numeric vector with one dose for",
           "each unit cost."
-        ))
+        ),
+          argument = "unit_cost_doses",
+          fix = "Give one finite dose for each unit cost, or leave unit_cost_doses as NULL."
+        )
       }
       unit_cost_doses <- match_by_names(
         unit_cost_doses, per_component, "unit_cost_doses", per_component_what
       )
       if (any(unit_cost_doses < intervention_lower_bounds) ||
         any(unit_cost_doses > intervention_upper_bounds)) {
-        stop(paste(
+        lago_abort("value_outside_bounds", paste(
           "Each value of unit_cost_doses must lie within the lower and upper",
           "bounds of its intervention component."
-        ))
+        ),
+          argument = "unit_cost_doses",
+          fix = "Give each dose between the lower and upper bounds of its component."
+        )
       }
     } else if (is.null(unit_cost_doses) && is.null(cost_list_of_vectors) &&
       default_cost_fxn_type == "cubic") {
@@ -1273,15 +1528,21 @@ validate_inputs <- function(
     # check if cost_list_of_vectors is a list,
     # and each sublist is a numeric vector
     if (!is.list(cost_list_of_vectors)) {
-      stop("cost_list_of_vectors must be a list.")
+      lago_abort("not_a_list", "cost_list_of_vectors must be a list.",
+        argument = "cost_list_of_vectors",
+        fix = "Give cost_list_of_vectors as a list with one numeric vector per component."
+      )
     }
     # Check if every vector in cost_list_of_vectors is numeric
     all_numeric <- all(vapply(cost_list_of_vectors, is.numeric, logical(1)))
     if (!all_numeric) {
-      stop(paste(
+      lago_abort("not_numeric", paste(
         "All elements in the sublists of cost_list_of_vectors",
         "must be numeric."
-      ))
+      ),
+        argument = "cost_list_of_vectors",
+        fix = "Make each element of cost_list_of_vectors a numeric vector of coefficients."
+      )
     }
     # a missing or infinite coefficient gives no cost, and an empty vector no
     # cost function at all
@@ -1289,12 +1550,15 @@ validate_inputs <- function(
       length(coefficients) > 0 && all(is.finite(coefficients))
     }, logical(1))
     if (!all(usable_costs)) {
-      stop(paste0(
+      lago_abort("value_not_finite", paste0(
         "Each vector in cost_list_of_vectors must hold at least one ",
         "coefficient, and each coefficient must be a finite number, but the ",
         "vector(s) at position(s) ", paste(which(!usable_costs), collapse = ", "),
         " do not. NA, NaN, Inf and -Inf are not coefficients."
-      ))
+      ),
+        argument = "cost_list_of_vectors",
+        fix = "Give each vector at least one coefficient, all of them finite numbers."
+      )
     }
     # check if the dimension of cost_list_of_vectors matches
     # the dimension of intervention_components or the dimension
@@ -1305,14 +1569,17 @@ validate_inputs <- function(
         (include_interaction_terms &&
           (length(cost_list_of_vectors) != length(main_components)))
     ) {
-      stop(paste(
+      lago_abort("length_mismatch", paste(
         "Without interaction terms,",
         "the lengths of 'cost_list_of_vectors' and",
         "'intervention_components' must be the same.",
         "With interaction terms,",
         "the lengths of 'cost_list_of_vectors' and",
         "'main_components' must be the same."
-      ))
+      ),
+        argument = "cost_list_of_vectors",
+        fix = "Give one vector of coefficients for each component, or for each main component with interaction terms."
+      )
     }
     cost_list_of_vectors <- match_by_names(
       cost_list_of_vectors, per_component, "cost_list_of_vectors",
@@ -1336,10 +1603,13 @@ validate_inputs <- function(
 
   # check if unit_costs and cost_list_of_vectors are both null
   if (is.null(unit_costs) && is.null(cost_list_of_vectors)) {
-    stop(paste(
+    lago_abort("costs_missing", paste(
       "Both 'unit_costs' and 'cost_list_of_vectors' are NULL.",
       "Please provide at least one of them."
-    ))
+    ),
+      argument = "unit_costs",
+      fix = "Give unit_costs or cost_list_of_vectors."
+    )
   }
 
   # if optimization_grid_search_step_size is provided, validate it before it
@@ -1351,7 +1621,10 @@ validate_inputs <- function(
     # it needs to be a numeric vector
     if (!(is.vector(optimization_grid_search_step_size) &&
       is.numeric(optimization_grid_search_step_size))) {
-      stop("optimization_grid_search_step_size must be a numeric vector.")
+      lago_abort("not_numeric", "optimization_grid_search_step_size must be a numeric vector.",
+        argument = "optimization_grid_search_step_size",
+        fix = "Give one numeric step size for each component."
+      )
     }
     # it needs to have the same length as the number of intervention components
     if ((!include_interaction_terms &&
@@ -1361,7 +1634,7 @@ validate_inputs <- function(
         (length(optimization_grid_search_step_size) !=
           length(main_components)))
     ) {
-      stop(paste(
+      lago_abort("length_mismatch", paste(
         "Without interaction terms,",
         "The number of step sizes provided for the grid search",
         "algorithm must be the same as the number of intervention",
@@ -1370,16 +1643,22 @@ validate_inputs <- function(
         "With interaction terms,",
         "The number of step sizes provided for the grid search",
         "algorithm must be the same as the length of 'main_components'."
-      ))
+      ),
+        argument = "optimization_grid_search_step_size",
+        fix = "Give one step size for each component, or for each main component with interaction terms."
+      )
     }
     # each step size must be finite and strictly positive, otherwise the grid
     # search seq() call would error or produce a degenerate grid.
     if (!all(is.finite(optimization_grid_search_step_size)) ||
       any(optimization_grid_search_step_size <= 0)) {
-      stop(paste(
+      lago_abort("value_out_of_range", paste(
         "All elements of 'optimization_grid_search_step_size' must be",
         "finite and greater than 0."
-      ))
+      ),
+        argument = "optimization_grid_search_step_size",
+        fix = "Give step sizes that are finite and above 0."
+      )
     }
     optimization_grid_search_step_size <- match_by_names(
       optimization_grid_search_step_size, per_component,
@@ -1420,32 +1699,44 @@ validate_inputs <- function(
   # or both together (in which case the effective goal is the higher of the
   # two, see get_recommended_interventions()).
   if (is.null(outcome_goal) && is.null(power_goal)) {
-    stop(paste(
+    lago_abort("goals_missing", paste(
       "Both 'outcome_goal' and 'power_goal' are NULL.",
       "Please provide at least one of them."
-    ))
+    ),
+      argument = "outcome_goal",
+      fix = "Give outcome_goal, power_goal, or both."
+    )
   }
 
   # check if the outcome goal is a numeric number (only when provided)
   if (!is.null(outcome_goal) && (!is.numeric(outcome_goal) ||
     length(outcome_goal) != 1 || !is.finite(outcome_goal))) {
-    stop("The outcome goal must be a numeric value, a single finite number.")
+    lago_abort("not_one_number", "The outcome goal must be a numeric value, a single finite number.",
+      argument = "outcome_goal",
+      fix = "Give outcome_goal as one finite number, such as 0.5."
+    )
   }
 
   # check if the outcome_goal_intention is a character type
   if (!is.character(outcome_goal_intention)) {
-    stop("The outcome_goal_intention must be a character string.")
+    lago_abort("not_one_string", "The outcome_goal_intention must be a character string.",
+      argument = "outcome_goal_intention",
+      fix = "Set outcome_goal_intention to \"minimize\" or \"maximize\"."
+    )
   }
   refuse_not_one_string(outcome_goal_intention, "outcome_goal_intention")
   # check if the outcome_goal_intention is one of the defined intentions
   allowed_outcome_goal_intentions <- c("minimize", "maximize")
   if (!(outcome_goal_intention %in% allowed_outcome_goal_intentions)) {
-    stop(paste(
+    lago_abort("unsupported_option", paste(
       "The outcome_goal_intention must be one",
       "of the supported intentions.",
       "The supported intentions are:",
       allowed_outcome_goal_intentions, "."
-    ))
+    ),
+      argument = "outcome_goal_intention",
+      fix = "Set outcome_goal_intention to \"minimize\" or \"maximize\"."
+    )
   }
 
   # set the lower_outcome_goal flag accordingly
@@ -1495,7 +1786,10 @@ validate_inputs <- function(
   # check whether the include_confidence_set indicator is boolean
   if (!is.logical(include_confidence_set) || length(include_confidence_set) != 1 ||
     is.na(include_confidence_set)) {
-    stop("The include_confidence_set indicator must be a boolean.")
+    lago_abort("not_true_false", "The include_confidence_set indicator must be a boolean.",
+      argument = "include_confidence_set",
+      fix = "Set include_confidence_set to TRUE or FALSE."
+    )
   }
 
   # check if confidence set step size is provided
@@ -1505,7 +1799,10 @@ validate_inputs <- function(
     # it needs to be a numeric vector
     if (!(is.vector(confidence_set_grid_step_size) &&
       is.numeric(confidence_set_grid_step_size))) {
-      stop("confidence_set_grid_step_size must be a numeric vector.")
+      lago_abort("not_numeric", "confidence_set_grid_step_size must be a numeric vector.",
+        argument = "confidence_set_grid_step_size",
+        fix = "Give one numeric step size for each component."
+      )
     }
     # if confidence_set_grid_step_size is provided,
     # it needs to have the same length as the number of intervention components
@@ -1516,7 +1813,7 @@ validate_inputs <- function(
         (length(confidence_set_grid_step_size) !=
           length(main_components)))
     ) {
-      stop(paste(
+      lago_abort("length_mismatch", paste(
         "Without interaction terms,",
         "the number of step sizes provided for the grid",
         "search algorithm in the confidence set calculation",
@@ -1526,11 +1823,17 @@ validate_inputs <- function(
         "the number of step sizes provided for the grid",
         "search algorithm in the confidence set calculation",
         "must be the same as the length of 'main_components'."
-      ))
+      ),
+        argument = "confidence_set_grid_step_size",
+        fix = "Give one step size for each component, or for each main component with interaction terms."
+      )
     }
     if (any(!is.finite(confidence_set_grid_step_size)) ||
       any(confidence_set_grid_step_size <= 0)) {
-      stop("confidence_set_grid_step_size must be finite and positive.")
+      lago_abort("value_out_of_range", "confidence_set_grid_step_size must be finite and positive.",
+        argument = "confidence_set_grid_step_size",
+        fix = "Give step sizes that are finite and above 0."
+      )
     }
     confidence_set_grid_step_size <- match_by_names(
       confidence_set_grid_step_size, per_component,
@@ -1541,11 +1844,17 @@ validate_inputs <- function(
   # check if confidence_set_alpha is a numeric type
   if (!is.numeric(confidence_set_alpha) || length(confidence_set_alpha) != 1 ||
     is.na(confidence_set_alpha)) {
-    stop("confidence_set_alpha must be a numeric value, a single number.")
+    lago_abort("not_one_number", "confidence_set_alpha must be a numeric value, a single number.",
+      argument = "confidence_set_alpha",
+      fix = "Give confidence_set_alpha as one number between 0 and 1, such as 0.05."
+    )
   }
   # check if confidence_set_alpha is between 0 and 1
   if (confidence_set_alpha <= 0 || confidence_set_alpha >= 1) {
-    stop("confidence_set_alpha must be between 0 and 1.")
+    lago_abort("value_out_of_range", "confidence_set_alpha must be between 0 and 1.",
+      argument = "confidence_set_alpha",
+      fix = "Give confidence_set_alpha as a number between 0 and 1, such as 0.05."
+    )
   }
 
   # check if the specified family matches the outcome type
@@ -1554,11 +1863,14 @@ validate_inputs <- function(
     "continuous" = c("gaussian", "quasibinomial")
   )
   if (!glm_family %in% valid_families[[outcome_type]]) {
-    stop(paste("The specified family '", glm_family,
+    lago_abort("family_outcome_mismatch", paste("The specified family '", glm_family,
       "' is not valid for the outcome type '", outcome_type, "'.",
       " Please select a compatible family.",
       sep = ""
-    ))
+    ),
+      argument = "glm_family",
+      fix = "Leave glm_family at \"default\", or use \"binomial\" for a binary outcome and \"gaussian\" for a continuous one."
+    )
   }
   # a quasibinomial outcome is a proportion, and a logit link on a continuous
   # outcome needs values strictly between 0 and 1, where the logit is finite
@@ -1571,7 +1883,7 @@ validate_inputs <- function(
     numeric(0)
   }
   if (length(outside_range) > 0) {
-    stop(paste0(
+    lago_abort("outcome_out_of_range", paste0(
       "The outcome column '", outcome_name, "' has values ",
       if (glm_family == "quasibinomial") {
         "outside 0 to 1"
@@ -1587,7 +1899,10 @@ validate_inputs <- function(
           "below 1. Use the identity link, or rescale the outcome."
         )
       }
-    ))
+    ),
+      argument = "data",
+      fix = "Rescale the outcome to lie between 0 and 1, or use another family or link."
+    )
   }
 
   # check if the prev_recommended_interventions is numeric and
@@ -1595,21 +1910,30 @@ validate_inputs <- function(
   if (!is.null(prev_recommended_interventions)) {
     prev_recommended_interventions <- drop_1d_array(prev_recommended_interventions)
     if (!is.numeric(prev_recommended_interventions)) {
-      stop("prev_recommended_interventions must be a numeric vector.")
+      lago_abort("not_numeric", "prev_recommended_interventions must be a numeric vector.",
+        argument = "prev_recommended_interventions",
+        fix = "Give one numeric value for each component."
+      )
     }
     all_components <- per_component
     if (length(prev_recommended_interventions) != length(all_components)) {
-      stop(paste0(
+      lago_abort("length_mismatch", paste0(
         "The length of prev_recommended_interventions must be the same as ",
         "the number of ", per_component_what, ", ", length(all_components), "."
-      ))
+      ),
+        argument = "prev_recommended_interventions",
+        fix = "Give one value for each component, or for each main component with interaction terms."
+      )
     }
 
     if (!all(is.finite(prev_recommended_interventions))) {
-      stop(paste(
+      lago_abort("value_not_finite", paste(
         "prev_recommended_interventions must be finite numbers, one per",
         "intervention component, with no NA."
-      ))
+      ),
+        argument = "prev_recommended_interventions",
+        fix = "Replace each NA or infinite value with a finite number."
+      )
     }
     prev_recommended_interventions <- match_by_names(
       prev_recommended_interventions, per_component,
@@ -1621,11 +1945,14 @@ validate_inputs <- function(
         intervention_lower_bounds[i] ||
         prev_recommended_interventions[i] >
           intervention_upper_bounds[i]) {
-        stop(paste(
+        lago_abort("value_outside_bounds", paste(
           "The prev_recommended_interventions[", i, "]",
           "is outside the bounds of the intervention component",
           all_components[i], "."
-        ))
+        ),
+          argument = "prev_recommended_interventions",
+          fix = "Give each previous recommendation within the bounds of its component."
+        )
       }
     }
   }
@@ -1634,46 +1961,67 @@ validate_inputs <- function(
   # and is between 0 and 1
   if (!is.numeric(shrinkage_threshold) || length(shrinkage_threshold) != 1 ||
     is.na(shrinkage_threshold)) {
-    stop("shrinkage_threshold must be a numeric value, a single number.")
+    lago_abort("not_one_number", "shrinkage_threshold must be a numeric value, a single number.",
+      argument = "shrinkage_threshold",
+      fix = "Give shrinkage_threshold as one number between 0 and 1, such as 0.25."
+    )
   }
   if (shrinkage_threshold < 0 || shrinkage_threshold > 1) {
-    stop("shrinkage_threshold must be between 0 and 1.")
+    lago_abort("value_out_of_range", "shrinkage_threshold must be between 0 and 1.",
+      argument = "shrinkage_threshold",
+      fix = "Give shrinkage_threshold as a number between 0 and 1, such as 0.25."
+    )
   }
 
   # check if power_goal is a numeric number if not null
   if (!is.null(power_goal)) {
     if (!is.numeric(power_goal) || length(power_goal) != 1 || is.na(power_goal)) {
-      stop("The power goal must be a numeric value, a single number.")
+      lago_abort("not_one_number", "The power goal must be a numeric value, a single number.",
+        argument = "power_goal",
+        fix = "Give power_goal as one number between 0 and 1, such as 0.8."
+      )
     }
     # check if power_goal is between 0 and 1
     if (power_goal <= 0 || power_goal >= 1) {
-      stop("The power goal must be between 0 and 1.")
+      lago_abort("value_out_of_range", "The power goal must be between 0 and 1.",
+        argument = "power_goal",
+        fix = "Give power_goal as a number between 0 and 1, such as 0.8."
+      )
     }
     # check if the outcome_type is binary
     if (outcome_type != "binary") {
-      stop("For now, the power goal only works with binary outcomes.")
+      lago_abort("power_goal_needs_binary", "For now, the power goal only works with binary outcomes.",
+        argument = "power_goal",
+        fix = "Remove power_goal, or use a binary outcome."
+      )
     }
     # a power goal requires increasing the outcome to reach the desired
     # power, so it is incompatible with minimizing the outcome. This holds
     # whether or not an outcome goal is also provided.
     if (outcome_goal_intention == "minimize") {
-      stop(paste(
+      lago_abort("power_goal_with_minimize", paste(
         "A power goal cannot be combined with",
         "outcome_goal_intention = 'minimize', because achieving a power",
         "goal requires increasing the outcome. Please set",
         "outcome_goal_intention = 'maximize', or remove the power goal."
-      ))
+      ),
+        argument = "outcome_goal_intention",
+        fix = "Set outcome_goal_intention = \"maximize\", or remove power_goal."
+      )
     }
     # check if there is a 'group' column in the data
     # and it is either "treatment" or "control"
     if (!"group" %in% names(data)) {
-      stop(paste(
+      lago_abort("column_not_found", paste(
         "To include a power goal, please make sure that",
         "there is a 'group' column in the input data."
-      ))
+      ),
+        argument = "data",
+        fix = "Add a group column with the values treatment and control to data."
+      )
     }
     if (!all(data$group %in% c("treatment", "control"))) {
-      stop(paste0(
+      lago_abort("group_values_invalid", paste0(
         "The 'group' column must have values 'treatment' or 'control'",
         if (anyNA(data$group)) {
           paste0(
@@ -1682,7 +2030,10 @@ validate_inputs <- function(
           )
         },
         "."
-      ))
+      ),
+        argument = "data",
+        fix = "Set every value of the group column to \"treatment\" or \"control\"."
+      )
     }
     # the power calculation uses stage-1 rows with an observed outcome, so
     # each arm needs at least one (a missing outcome is not counted)
@@ -1695,21 +2046,27 @@ validate_inputs <- function(
     observed_group <- data$group[!is.na(data[[outcome_name]]) & has_patients]
     for (grp in c("control", "treatment")) {
       if (!any(observed_group == grp)) {
-        stop(paste0(
+        lago_abort("group_arm_empty", paste0(
           "A power goal needs stage-1 data in both arms, but the '", grp,
           "' arm of the 'group' column has no rows with an observed outcome."
-        ))
+        ),
+          argument = "data",
+          fix = "Add stage 1 rows with an observed outcome to both arms, or remove power_goal."
+        )
       }
     }
     # num_centers_in_next_stage and patients_per_center_in_next_stage
     # cannot be null for power goal to work
     if (is.null(num_centers_in_next_stage) ||
       is.null(patients_per_center_in_next_stage)) {
-      stop(paste(
+      lago_abort("next_stage_missing", paste(
         "num_centers_in_next_stage and",
         "patients_per_center_in_next_stage must be provided",
         "for the power goal to work."
-      ))
+      ),
+        argument = if (is.null(num_centers_in_next_stage)) "num_centers_in_next_stage" else "patients_per_center_in_next_stage",
+        fix = "Give num_centers_in_next_stage and patients_per_center_in_next_stage along with power_goal."
+      )
     }
     # if num_center_in_next_stage is not null, it must be a numeric value
     # each is one count: a whole, finite number above 0
@@ -1720,21 +2077,33 @@ validate_inputs <- function(
     for (size_name in names(next_stage)) {
       size <- next_stage[[size_name]]
       if (!is.numeric(size)) {
-        stop(paste0(size_name, " must be a numeric value."))
+        lago_abort("not_numeric", paste0(size_name, " must be a numeric value."),
+          argument = size_name,
+          fix = paste0("Give ", size_name, " as one whole number above 0.")
+        )
       }
       if (length(size) != 1 || !is.finite(size) || size != round(size)) {
-        stop(paste0(size_name, " must be one whole, finite number."))
+        lago_abort("not_one_number", paste0(size_name, " must be one whole, finite number."),
+          argument = size_name,
+          fix = paste0("Give ", size_name, " as one whole number above 0.")
+        )
       }
       if (size <= 0) {
-        stop(paste0(size_name, " must be greater than 0."))
+        lago_abort("value_out_of_range", paste0(size_name, " must be greater than 0."),
+          argument = size_name,
+          fix = paste0("Give ", size_name, " as one whole number above 0.")
+        )
       }
     }
     # the next stage is split evenly between the two arms
     if (num_centers_in_next_stage < 2) {
-      stop(paste(
+      lago_abort("value_out_of_range", paste(
         "num_centers_in_next_stage must be at least 2, because the next stage",
         "has a control arm and a treatment arm, each with at least one center."
-      ))
+      ),
+        argument = "num_centers_in_next_stage",
+        fix = "Give num_centers_in_next_stage as 2 or more, best an even number."
+      )
     }
     if (num_centers_in_next_stage %% 2 == 1) {
       input_warning(paste0(
@@ -1748,13 +2117,19 @@ validate_inputs <- function(
     if (!is.null(power_goal_cluster_id)) {
       if (!is.character(power_goal_cluster_id) ||
         length(power_goal_cluster_id) != 1 || is.na(power_goal_cluster_id)) {
-        stop("power_goal_cluster_id must be a single column name.")
+        lago_abort("not_one_string", "power_goal_cluster_id must be a single column name.",
+          argument = "power_goal_cluster_id",
+          fix = "Give power_goal_cluster_id as the name of one column in data."
+        )
       }
       if (!power_goal_cluster_id %in% names(data)) {
-        stop(paste0(
+        lago_abort("column_not_found", paste0(
           "power_goal_cluster_id column '", power_goal_cluster_id,
           "' was not found in the data."
-        ))
+        ),
+          argument = "power_goal_cluster_id",
+          fix = "Give power_goal_cluster_id as the name of one column in data."
+        )
       }
     }
     # icc (issue #29): optional intra-cluster correlation used to inflate the
@@ -1762,24 +2137,36 @@ validate_inputs <- function(
     # or length-2 c(control, treatment). Each value must be in [0, 1).
     if (!is.null(icc)) {
       if (!is.numeric(icc)) {
-        stop("icc must be a numeric value (or a length-2 numeric vector).")
+        lago_abort("not_numeric", "icc must be a numeric value (or a length-2 numeric vector).",
+          argument = "icc",
+          fix = "Give icc as one number, or two numbers for control and treatment, each at least 0 and below 1."
+        )
       }
       if (length(icc) != 1 && length(icc) != 2) {
-        stop("icc must have length 1 (shared) or 2 (control, treatment).")
+        lago_abort("length_mismatch", "icc must have length 1 (shared) or 2 (control, treatment).",
+          argument = "icc",
+          fix = "Give icc as one number, or two numbers for control and treatment, each at least 0 and below 1."
+        )
       }
       if (!all(is.finite(icc)) || any(icc < 0) || any(icc >= 1)) {
-        stop("icc must be in [0, 1).")
+        lago_abort("value_out_of_range", "icc must be in [0, 1).",
+          argument = "icc",
+          fix = "Give icc as one number, or two numbers for control and treatment, each at least 0 and below 1."
+        )
       }
       # one value is shared by both arms, so a name such as "treatment" would
       # wrongly suggest it is for that arm only
       if (length(icc) == 1 && !is.null(names(icc)) &&
         (is.na(names(icc)) || nzchar(names(icc)))) {
-        stop(paste0(
+        lago_abort("names_mismatch", paste0(
           "icc has one value, which is shared by both arms, so it cannot be ",
           "named, but it is named '", names(icc), "'. Give ",
           "c(control = , treatment = ) for a value per arm, or remove the name ",
           "with unname()."
-        ))
+        ),
+          argument = "icc",
+          fix = "Remove the name with unname(), or give two values named control and treatment."
+        )
       }
       # a pair is read as c(control, treatment), and named values by name
       if (length(icc) == 2) {
@@ -1789,11 +2176,14 @@ validate_inputs <- function(
       # effect; validate the column exists and is non-degenerate per arm.
       if (any(icc > 0)) {
         if (is.null(power_goal_cluster_id)) {
-          stop(paste(
+          lago_abort("cluster_id_missing", paste(
             "A non-zero 'icc' requires 'power_goal_cluster_id', the name of a",
             "column identifying stage-1 centers, so the stage-1 design effect",
             "can be computed."
-          ))
+          ),
+            argument = "power_goal_cluster_id",
+            fix = "Give power_goal_cluster_id, the column of stage 1 centers, or set icc to 0."
+          )
         }
         # need at least two centers per arm to identify between-cluster
         # variance, counted on the rows the power calculation uses (an observed
@@ -1806,14 +2196,17 @@ validate_inputs <- function(
           ]
           n_centers <- length(unique(ids[!is.na(ids)]))
           if (n_centers < 2) {
-            stop(paste0(
+            lago_abort("too_few_clusters", paste0(
               "The '", grp, "' arm has fewer than two distinct ",
               "power_goal_cluster_id centers with an observed outcome",
               if (input_data_structure == "center_level") " and patients",
               ", so ",
               "the stage-1 design effect is not identifiable. Provide data ",
               "with at least two such centers per arm, or set icc = NULL."
-            ))
+            ),
+              argument = "icc",
+              fix = "Give data with at least two centers in each arm, or set icc = NULL."
+            )
           }
         }
       }
@@ -1826,15 +2219,21 @@ validate_inputs <- function(
   # check if power_goal_approach is a character type
   # and is one of the defined approaches
   if (!is.character(power_goal_approach)) {
-    stop("The power_goal_approach must be a character string.")
+    lago_abort("not_one_string", "The power_goal_approach must be a character string.",
+      argument = "power_goal_approach",
+      fix = "Set power_goal_approach to \"unconditional\" or \"conditional\"."
+    )
   }
   allowed_power_goal_approaches <- c("unconditional", "conditional")
   if (length(power_goal_approach) != 1 ||
     !(power_goal_approach %in% allowed_power_goal_approaches)) {
-    stop(paste0(
+    lago_abort("unsupported_option", paste0(
       "The power_goal_approach must be one of the supported approaches: ",
       paste0("'", allowed_power_goal_approaches, "'", collapse = " or "), "."
-    ))
+    ),
+      argument = "power_goal_approach",
+      fix = "Set power_goal_approach to \"unconditional\" or \"conditional\"."
+    )
   }
 
 
@@ -1978,28 +2377,37 @@ refuse_invalid_center_weights <- function(center_weights_for_outcome_goal) {
   # opaque "missing value where TRUE/FALSE needed" that this function exists to
   # replace. A character vector fails the comparison the same way.
   if (!is.numeric(center_weights_for_outcome_goal)) {
-    stop(paste(
+    lago_abort("not_numeric", paste(
       "center_weights_for_outcome_goal must be a numeric vector. A factor or",
       "character vector is not weights, even when its levels look like",
       "numbers: use as.numeric() on the values themselves."
-    ))
+    ),
+      argument = "center_weights_for_outcome_goal",
+      fix = "Give the weights as numbers, for example with as.numeric() on their values."
+    )
   }
   if (!all(is.finite(center_weights_for_outcome_goal))) {
-    stop(paste(
+    lago_abort("value_not_finite", paste(
       "values in center_weights_for_outcome_goal must all be finite",
       "numbers. NA, NaN, Inf and -Inf are not weights. If the weights were",
       "not supplied, they were derived from the 'center_sample_size'",
       "column, which cannot be zero for every center."
-    ))
+    ),
+      argument = "center_weights_for_outcome_goal",
+      fix = "Give finite weights, or give centers a center_sample_size above 0."
+    )
   }
   if (any(center_weights_for_outcome_goal < -8 * .Machine$double.eps)) {
-    stop(paste(
+    lago_abort("value_out_of_range", paste(
       "values in center_weights_for_outcome_goal must be non-negative.",
       "The weights average the per-center outcomes, so a negative weight",
       "makes the reported outcome fall outside the range of the outcomes it",
       "averages, and for a binary outcome outside [0, 1]. A weight of 0 is",
       "allowed and excludes that center from the average."
-    ))
+    ),
+      argument = "center_weights_for_outcome_goal",
+      fix = "Give weights that are zero or more."
+    )
   }
   invisible(NULL)
 }
@@ -2077,10 +2485,13 @@ refuse_invalid_center_weights <- function(center_weights_for_outcome_goal) {
 #' @noRd
 refuse_non_unit_weight_sum <- function(center_weights_for_outcome_goal) {
   if (abs(sum(center_weights_for_outcome_goal) - 1) >= 0.001) {
-    stop(paste(
+    lago_abort("weights_sum_not_one", paste(
       "values in center_weights_for_outcome_goal must",
       "sum up to 1."
-    ))
+    ),
+      argument = "center_weights_for_outcome_goal",
+      fix = "Give weights that sum to 1, for example by dividing them by their sum."
+    )
   }
   invisible(NULL)
 }
@@ -2224,11 +2635,14 @@ warn_outside_centers <- function(center_characteristics, values, columns) {
 # strings or NA_character_, which would otherwise fail on an unclear message.
 refuse_not_one_string <- function(x, arg) {
   if (length(x) != 1 || is.na(x)) {
-    stop(paste0(
+    lago_abort("not_one_string", paste0(
       "'", arg, "' must be one character string, but it is ",
       if (length(x) != 1) paste0("a vector of length ", length(x)) else "NA",
       "."
-    ))
+    ),
+      argument = arg,
+      fix = paste0("Give ", arg, " as one character string.")
+    )
   }
   invisible(NULL)
 }
@@ -2259,12 +2673,15 @@ match_by_names <- function(x, expected, arg, what) {
   }
   if (anyNA(x_names) || anyDuplicated(x_names) > 0 ||
     !setequal(x_names, expected)) {
-    stop(paste0(
+    lago_abort("names_mismatch", paste0(
       "The names of ", arg, " must be the ", what, ", each once: ",
       paste0("'", expected, "'", collapse = ", "),
       ". Fix the names, or remove them with unname() to match the values to ",
       "the ", what, " in this order."
-    ))
+    ),
+      argument = arg,
+      fix = paste0("Name the values of ", arg, " by the ", what, ", or remove the names with unname().")
+    )
   }
   unname(x[match(expected, x_names)])
 }
@@ -2273,10 +2690,13 @@ match_by_names <- function(x, expected, arg, what) {
 refuse_repeated_columns <- function(columns, arg) {
   repeated <- unique(columns[duplicated(columns)])
   if (length(repeated) > 0) {
-    stop(paste0(
+    lago_abort("column_listed_twice", paste0(
       arg, " names the column(s) ", paste0("'", repeated, "'", collapse = ", "),
       " more than once. Give each column once."
-    ))
+    ),
+      argument = arg,
+      fix = paste0("List each column in ", arg, " only once.")
+    )
   }
   invisible(NULL)
 }
