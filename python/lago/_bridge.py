@@ -813,6 +813,17 @@ def _by_name(names, values):
     return dict(zip(keys, values))
 
 
+def summary_text(result):
+    """The summary of an R LAGO result in plain words, from ``lago_summary_text()``.
+
+    It is None when R cannot give one, so a result is never lost over it.
+    """
+    try:
+        return str(_get_rfunc("lago_summary_text")(result)[0])
+    except Exception:  # noqa: BLE001 - the summary is extra, not essential
+        return None
+
+
 def _get_rfunc(name: str):
     """Fetch (and cache) an exported LAGOtrials R function object.
 

@@ -142,6 +142,8 @@ def optimize(
     # result["cs"] never raises a KeyError.
     for name in ("cs", "est_outcome_ci", "confidence_set_size_percentage"):
         out.setdefault(name, None)
+    # what to do and how sure the estimate is, in plain words
+    out["summary"] = _bridge.summary_text(result)
     return out
 
 
@@ -254,7 +256,10 @@ def sensitivity(
     call_kwargs["values"] = values
 
     result = _bridge.call_lago("lago_sensitivity", call_kwargs)
-    return _bridge.r_sensitivity_to_df(result)
+    df = _bridge.r_sensitivity_to_df(result)
+    # the sweep in plain words, kept with the frame
+    df.attrs["summary"] = _bridge.summary_text(result)
+    return df
 
 
 @_bridge.in_r_context
@@ -344,6 +349,8 @@ def budget(
         out["run_error_code"] = None
     if out["run_error"] is None:
         out["run_error_code"] = None
+    # what the budget buys, in plain words
+    out["summary"] = _bridge.summary_text(result)
     return out
 
 

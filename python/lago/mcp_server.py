@@ -741,6 +741,7 @@ def optimize(
         cs = res.get("cs")
         if cs is not None and hasattr(cs, "to_dict"):
             out["confidence_set"] = _records(cs)
+        out["summary"] = res.get("summary")
         out["warnings"] = warned
         return out
     except Exception as exc:  # noqa: BLE001 - surface a clean message, not a crash
@@ -846,7 +847,7 @@ def sensitivity(
                 quiet=True,
                 **extra,
             )
-        return {"runs": _records(df), "warnings": warned}
+        return {"runs": _records(df), "summary": df.attrs.get("summary"), "warnings": warned}
     except Exception as exc:  # noqa: BLE001 - surface a clean message, not a crash
         return _error(exc, locals().get("warned"))
 
@@ -938,6 +939,7 @@ def budget(
             "outcome_goal": _finite(res["outcome_goal"]),
             "frontier": _records(frontier) if hasattr(frontier, "to_dict") else [],
             "run_error": res.get("run_error"),
+            "summary": res.get("summary"),
             "run_error_code": res.get("run_error_code"),
             "warnings": warned,
         }
