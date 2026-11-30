@@ -1,8 +1,6 @@
 # The LAGO error codes of the core computations: the outcome model fit, the
-# recommended intervention, the confidence set and the power goal. Named
-# .lago_errors_core_checks because .lago_errors_core, in
-# R/lago_error_catalog.R, already holds the "internal" code.
-.lago_errors_core_checks <- data.frame(
+# recommended intervention, the confidence set and the power goal.
+.lago_errors_core <- data.frame(
   code = c(
     "rec_int_invalid",
     "cost_vectors_length",
