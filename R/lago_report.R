@@ -101,7 +101,7 @@ lago_report <- function(x,
     cli::cli_abort(c(
       "{.arg x} must be a {.cls lago} object.",
       "i" = "Pass the value returned by {.fn lago_optimization}."
-    ), class = c("lago_error_not_lago_result", "lago_error"), code = "not_lago_result",
+    ), class = c("lago_error_not_a_lago_result", "lago_error"), code = "not_a_lago_result",
       argument = "x", fix = "Pass the result of lago_optimization() as x.")
   }
 

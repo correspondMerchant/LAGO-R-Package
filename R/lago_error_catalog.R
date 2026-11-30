@@ -6,7 +6,10 @@
 # all of them. The tests check that every code used in R/ is in the catalog,
 # that each code is listed once, and that every listed code is used.
 .lago_errors_base <- data.frame(
-  code = c("internal", "not_a_lago_result"),
+  code = c(
+    "internal",
+    "not_a_lago_result"
+  ),
   description = c(
     "A problem inside the package, not in the input. Please report it.",
     "The object given is not a result of lago_optimization(), lago_sensitivity() or lago_budget()."

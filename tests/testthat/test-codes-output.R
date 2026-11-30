@@ -19,7 +19,7 @@ codes_output_fake <- function() structure(list(), class = "lago")
 test_that("lago_report() refusals carry codes", {
   x <- codes_output_fake()
   out <- tempfile(fileext = ".html")
-  expect_output_code(lago_report(list(1)), "not_lago_result", "x")
+  expect_output_code(lago_report(list(1)), "not_a_lago_result", "x")
   local({
     local_mocked_bindings(.lago_missing_packages = function(pkgs) c("knitr", "jsonlite"))
     e <- expect_output_code(lago_report(x, out), "package_missing", NULL)
