@@ -107,6 +107,13 @@ cat("\n</script>\n")
 cat("<script>\nvar LAGO_REPORT_DATA = ", report_json, ";\n</script>\n", sep = "")
 ```
 
+## Summary
+
+```{r summary, results='asis'}
+# the same plain words as lago_summary_text(), escaped so they show as typed
+cat(LAGOtrials:::.lago_md_escape(LAGOtrials::lago_summary_text(x)), "\n")
+```
+
 ```{r inputs, results='asis', eval=!is.null(blocks$inputs)}
 cat("## ", blocks$inputs$title, "\n\n", sep = "")
 cat(paste0("- ", LAGOtrials:::.lago_md_escape(blocks$inputs$rows)), sep = "\n")

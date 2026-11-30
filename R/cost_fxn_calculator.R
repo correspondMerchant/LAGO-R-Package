@@ -220,7 +220,11 @@ cost_fxn_calculator <- function(
       SIMPLIFY = FALSE
     )
   } else {
-    stop("Invalid default_cost_fxn_type")
+    lago_abort("cost_fxn_type_invalid",
+      "Invalid default_cost_fxn_type",
+      argument = "default_cost_fxn_type",
+      fix = "Set default_cost_fxn_type to linear or cubic."
+    )
   }
 
   return(results)

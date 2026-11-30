@@ -53,10 +53,13 @@ get_power_desired_outcome <- function(
   # validate_inputs() checks this too; kept here for direct callers
   for (grp in c("control", "treatment")) {
     if (!any(data$group == grp)) {
-      stop(paste0(
+      lago_abort("power_arm_empty", paste0(
         "A power goal needs stage-1 data in both arms, but the '", grp,
         "' arm of the 'group' column has no rows with an observed outcome."
-      ))
+      ),
+        argument = "data",
+        fix = "Give both arms of the group column rows with an observed outcome."
+      )
     }
   }
 
@@ -101,12 +104,15 @@ get_power_desired_outcome <- function(
   # rather than silently under-clustering stage-1.
   needs_stage1_de <- !is.null(icc) && (icc_ctl > 0 || icc_int > 0)
   if (needs_stage1_de && (is.na(m1_ctl) || is.na(m1_int))) {
-    stop(paste(
+    lago_abort("power_cluster_id_needed", paste(
       "A non-zero 'icc' requires a valid 'power_goal_cluster_id' column that",
       "identifies stage-1 centers, with at least two centers with an observed",
       "outcome per arm, so the stage-1 design effect can be computed. Please",
       "provide it, or set icc = NULL / icc = 0."
-    ))
+    ),
+      argument = "power_goal_cluster_id",
+      fix = "Name the center column in power_goal_cluster_id, or set icc to NULL or 0."
+    )
   }
 
   # Design effects per arm. m1 is only used when a design effect is requested;

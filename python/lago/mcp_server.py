@@ -29,7 +29,11 @@ Every result has a ``warnings`` list with the warnings of the R package, such as
 a recommendation for a center outside the centers in the data, so an agent can
 pass them on instead of reporting a number without its caveats. A tool that
 fails returns ``{"error": "...", "warnings": [...]}`` as a tool result marked
-as an error (``isError`` true). That includes the warnings R gave before it
+as an error (``isError`` true), as text and as structured content. When R
+refused the inputs, the payload also has ``code`` (a stable name of the
+problem, listed by R's ``lago_error_codes()``), and when R gives them
+``argument`` (the argument to change) and ``fix`` (one sentence on how to fix
+it). An error result also holds the warnings R gave before it
 failed, an argument that does not fit the tool, such as one of the wrong
 type or one the tool does not take, and a call to a tool the server does not
 have.
@@ -206,12 +210,16 @@ def _sweep_result(out):
     runs = [dict(r, error_message=_null_goal_text(r.get("error_message"))) for r in out["runs"]]
     out = dict(out, runs=runs)
     if runs and all(r.get("status") == "error" for r in runs):
-        return {
+        failed = {
             "error": "RuntimeError: every run of the sweep failed. The first run failed with: "
             + str(runs[0].get("error_message")),
             "warnings": out.get("warnings", []),
             "runs": runs,
         }
+        # the code of the error of the first run, as a refusal has
+        if runs[0].get("error_code") is not None:
+            failed["code"] = runs[0]["error_code"]
+        return failed
     return out
 
 
@@ -444,8 +452,18 @@ def _error(exc: Exception, warned=None) -> dict:
     if len(lines) > 1 and lines[0].startswith("Error in ") and lines[0].endswith(":"):
         lines = lines[1:]
     message = " ".join(lines) if lines else str(exc)
+    # a LagoError is named RRuntimeError here, as before it had codes, so the
+    # text of an error stays the same and the code is in its own fields
+    name = "RRuntimeError" if type(exc).__name__ == "LagoError" else type(exc).__name__
     # every result has a warnings list, an error before R is reached too
-    return {"error": "{}: {}".format(type(exc).__name__, message), "warnings": list(warned or [])}
+    out = {"error": "{}: {}".format(name, message), "warnings": list(warned or [])}
+    # a refusal of the R package also says what is wrong, which argument to
+    # change and how, so an agent can act without reading the message
+    for field in ("code", "argument", "fix"):
+        value = getattr(exc, field, None) if type(exc).__name__ == "LagoError" else None
+        if value is not None:
+            out[field] = value
+    return out
 
 
 def _finite(x):
@@ -529,6 +547,15 @@ MODEL_ARGS_DOC = """
 """
 
 
+# what an error result says beyond its text, in each tool's description
+REFUSAL_DOC = (
+    "When R refused the inputs, the error result also has `code` (a stable "
+    "name of the problem, such as \"internal\", from R's `lago_error_codes()`), "
+    "and when R gives them `argument` (the argument to change) and `fix` (one "
+    "sentence on how to fix it). Act on `code` and `fix`, not on the text."
+)
+
+
 def _model_doc(fn):
     """The shared model arguments, as far as the tool ``fn`` takes them."""
     import inspect
@@ -549,7 +576,7 @@ def _with_model_doc(fn):
     ``mcp.tool()``, which reads the description from the docstring when it
     registers the tool.
     """
-    fn.__doc__ = fn.__doc__.format(model=_model_doc(fn))
+    fn.__doc__ = fn.__doc__.format(model=_model_doc(fn), refusal=REFUSAL_DOC)
     return fn
 
 
@@ -668,7 +695,7 @@ def optimize(
     (lower/upper), `confidence_level`, `confidence_set_size_percentage` and
     `confidence_set`. `warnings` lists the warnings of the R package. On a bad
     input or optimization error it returns `{{"error": "...", "warnings": [...]}}`
-    as an error result.
+    as an error result. {refusal}
     """
     p = dict(locals())
     try:
@@ -714,6 +741,7 @@ def optimize(
         cs = res.get("cs")
         if cs is not None and hasattr(cs, "to_dict"):
             out["confidence_set"] = _records(cs)
+        out["summary"] = res.get("summary")
         out["warnings"] = warned
         return out
     except Exception as exc:  # noqa: BLE001 - surface a clean message, not a crash
@@ -791,13 +819,14 @@ def sensitivity(
     `shrinking_method_used` (true when the goal of that run could not be
     reached within the bounds), `effective_outcome_goal` (with a power goal,
     the goal that run used, which the power goal can raise, and null
-    otherwise), and `error_message` (why a run failed, and null for a run that
-    did not fail). A failed run has null for `shrinking_method_used` and
+    otherwise), `error_message` (why a run failed, and null for a run that
+    did not fail) and `error_code` (the code of that error, and null for a
+    run that did not fail or an error without a code). A failed run has null for `shrinking_method_used` and
     `effective_outcome_goal`. `warnings` lists
     the warnings of the R package, each once. On a bad input or setup error it
-    returns `{{"error": "...", "warnings": [...]}}` as an error result. When
-    every run failed, it returns an error result too, which also has the
-    `runs`.
+    returns `{{"error": "...", "warnings": [...]}}` as an error result.
+    {refusal} When every run failed, it returns an error result too, which also has the
+    `runs`, and the `code` of the first run when it has one.
     """
     p = dict(locals())
     try:
@@ -818,7 +847,7 @@ def sensitivity(
                 quiet=True,
                 **extra,
             )
-        return {"runs": _records(df), "warnings": warned}
+        return {"runs": _records(df), "summary": df.attrs.get("summary"), "warnings": warned}
     except Exception as exc:  # noqa: BLE001 - surface a clean message, not a crash
         return _error(exc, locals().get("warned"))
 
@@ -876,9 +905,10 @@ def budget(
     `binding` (whether a better outcome would cost more than the budget),
     `rec_int` (one level per component), `rec_int_cost`, `est_outcome`,
     `outcome_goal`, `frontier` (the goals searched, with their cost and
-    outcome), `run_error` (set when every run failed) and `warnings` (the
-    warnings of the R package). On a bad input or setup error it returns
-    `{{"error": "...", "warnings": [...]}}` as an error result.
+    outcome), `run_error` (set when every run failed), `run_error_code` (the
+    code of that error, or null) and `warnings` (the warnings of the R
+    package). On a bad input or setup error it returns
+    `{{"error": "...", "warnings": [...]}}` as an error result. {refusal}
     """
     p = dict(locals())
     try:
@@ -909,6 +939,8 @@ def budget(
             "outcome_goal": _finite(res["outcome_goal"]),
             "frontier": _records(frontier) if hasattr(frontier, "to_dict") else [],
             "run_error": res.get("run_error"),
+            "summary": res.get("summary"),
+            "run_error_code": res.get("run_error_code"),
             "warnings": warned,
         }
     except Exception as exc:  # noqa: BLE001 - surface a clean message, not a crash
@@ -1054,7 +1086,13 @@ def _error_result(out):
     """An error payload as a tool result marked as an error, with the JSON as its text."""
     from mcp.types import CallToolResult, TextContent
 
-    return CallToolResult(content=[TextContent(type="text", text=json.dumps(out, indent=2))], isError=True)
+    # the same JSON as structured content too, so a client can read the
+    # error, code, argument and fix as fields
+    return CallToolResult(
+        content=[TextContent(type="text", text=json.dumps(out, indent=2))],
+        structuredContent=out,
+        isError=True,
+    )
 
 
 def _run_in_worker(fn):

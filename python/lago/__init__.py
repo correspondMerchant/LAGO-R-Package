@@ -21,12 +21,27 @@ Not supported: the ``object`` argument of R's ``lago_sensitivity()`` and
 ``lago_budget()``, which takes a ``lago`` result and reuses the arguments of
 the call that made it. Python's :func:`sensitivity` and :func:`budget` take the
 optimization arguments directly, so pass them again for each call.
+
+Errors: when R refuses the inputs, a function raises :class:`LagoError`, a
+subclass of rpy2's ``RRuntimeError``. Its message is the R message, and its
+``code``, ``argument`` and ``fix`` say what went wrong, which argument to
+change and how, so a program does not have to read the message. They are None
+when R gave an error without a code. R's ``lago_error_codes()`` lists the codes.
 """
 
 from __future__ import annotations
 
 from . import _bridge
 from ._bridge import LagoRWarning
+
+
+def __getattr__(name):
+    # LagoError subclasses rpy2's RRuntimeError, and importing that loads R,
+    # so the class is made on first use
+    if name == "LagoError":
+        return _bridge._make_lago_error()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 # Each function issues the warnings of the R package as a LagoRWarning, so they
 # can be read with warnings.catch_warnings(record=True).
@@ -37,6 +52,7 @@ __all__ = [
     "budget",
     "get_confidence_set",
     "LagoRWarning",
+    "LagoError",
     "visualize_cost",
     "lago_report",
 ]
@@ -126,6 +142,8 @@ def optimize(
     # result["cs"] never raises a KeyError.
     for name in ("cs", "est_outcome_ci", "confidence_set_size_percentage"):
         out.setdefault(name, None)
+    # what to do and how sure the estimate is, in plain words
+    out["summary"] = _bridge.summary_text(result)
     return out
 
 
@@ -207,9 +225,11 @@ def sensitivity(
         otherwise), a ``shrinking_method_used`` column (True when the goal of
         that run could not be reached within the bounds), an
         ``effective_outcome_goal`` column (with a power goal, the goal that
-        run used, which the power goal can raise, and None otherwise) and an
+        run used, which the power goal can raise, and None otherwise), an
         ``error_message`` column (why a run failed, and None for a run that
-        did not fail). A failed run has None for ``shrinking_method_used``
+        did not fail) and an ``error_code`` column (the code of that error,
+        from R's ``lago_error_codes()``, and None for a run that did not fail
+        or an error that has no code). A failed run has None for ``shrinking_method_used``
         and ``effective_outcome_goal``. Returning a ``pandas.DataFrame`` is consistent with how
         :func:`optimize` surfaces R ``data.frame`` fields (e.g. the confidence
         set ``cs``) via :func:`_bridge.r_to_py`.
@@ -236,7 +256,10 @@ def sensitivity(
     call_kwargs["values"] = values
 
     result = _bridge.call_lago("lago_sensitivity", call_kwargs)
-    return _bridge.r_sensitivity_to_df(result)
+    df = _bridge.r_sensitivity_to_df(result)
+    # the sweep in plain words, kept with the frame
+    df.attrs["summary"] = _bridge.summary_text(result)
+    return df
 
 
 @_bridge.in_r_context
@@ -284,8 +307,15 @@ def budget(
         ``est_outcome``, ``outcome_goal``, ``frontier`` (a
         ``pandas.DataFrame`` of the goals searched, with the default index
         0, 1, 2 and so on), ``component_names``,
-        ``intention`` and ``run_error`` (the error of the runs when every run
-        failed, else ``None``).
+        ``intention``, ``run_error`` (the error of the runs when every run
+        failed, else ``None``) and ``run_error_code`` (the code of that
+        error, from R's ``lago_error_codes()``, or ``None`` when there is no
+        error or it has no code).
+
+    Raises
+    ------
+    LagoError
+        When R refuses the inputs. See :class:`LagoError`.
     """
     call_kwargs = dict(
         data=data,
@@ -311,6 +341,16 @@ def budget(
     # R drops a list element set to NULL, so a search with no failed runs has
     # no run_error at all
     out.setdefault("run_error", None)
+    # the code of that error, when it has one, as an element or an attribute
+    if out.get("run_error_code") is None:
+        code = _bridge.r_to_py(_bridge._ensure()["ro"].r["attr"](result, "run_error_code"))
+        out["run_error_code"] = code[0] if isinstance(code, list) and code else code
+    if out["run_error_code"] is not None and _bridge._is_na(out["run_error_code"]):
+        out["run_error_code"] = None
+    if out["run_error"] is None:
+        out["run_error_code"] = None
+    # what the budget buys, in plain words
+    out["summary"] = _bridge.summary_text(result)
     return out
 
 

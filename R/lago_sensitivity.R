@@ -132,7 +132,9 @@
 #' per run: `TRUE` when the goal was out of reach and the shrinking method gave
 #' the recommendation, `FALSE` when it was not used, or `NA` for a failed run),
 #' and, when any run failed, `error_messages` (the error text named by the
-#' failed values).
+#' failed values) and `error_codes` (named the same way, the code of each
+#' failed run's error from [lago_error_codes()], or `NA` when the error was not
+#' a LAGO error).
 #'
 #' @examples
 #' \donttest{
@@ -214,7 +216,10 @@ lago_sensitivity <- function(object = NULL, ..., parameter, values,
   # --- validate `parameter` -------------------------------------------------
   if (missing(parameter) || !is.character(parameter) ||
     length(parameter) != 1L || is.na(parameter)) {
-    stop("`parameter` must be a single, non-NA character string.")
+    lago_abort("sweep_parameter_invalid", "`parameter` must be a single, non-NA character string.",
+      argument = "parameter",
+      fix = "Give parameter as one name in quotes, such as \"outcome_goal\"."
+    )
   }
 
   cost_mode <- identical(parameter, "cost_multiplier")
@@ -222,17 +227,20 @@ lago_sensitivity <- function(object = NULL, ..., parameter, values,
   if (!cost_mode) {
     formal_names <- names(formals(lago_optimization))
     if (!parameter %in% formal_names) {
-      stop(sprintf(
+      lago_abort("sweep_parameter_unknown", sprintf(
         paste0(
           "`parameter` must be \"cost_multiplier\" or the name of a scalar ",
           "numeric argument of lago_optimization(); \"%s\" is not a formal ",
           "argument."
         ),
         parameter
-      ))
+      ),
+      argument = "parameter",
+      fix = "Use \"cost_multiplier\" or the name of an argument of lago_optimization()."
+      )
     }
     if (parameter %in% .lago_non_sweepable_formals()) {
-      stop(sprintf(
+      lago_abort("sweep_parameter_not_scalar", sprintf(
         paste0(
           "`parameter` \"%s\" is not a scalar numeric argument and cannot be ",
           "swept. Sweep a scalar numeric argument such as \"outcome_goal\", ",
@@ -240,10 +248,13 @@ lago_sensitivity <- function(object = NULL, ..., parameter, values,
           "\"cost_multiplier\"."
         ),
         parameter
-      ))
+      ),
+      argument = "parameter",
+      fix = "Sweep a scalar numeric argument such as \"outcome_goal\" or use \"cost_multiplier\"."
+      )
     }
     if (parameter %in% .lago_confidence_set_only_formals()) {
-      stop(sprintf(
+      lago_abort("sweep_parameter_no_effect", sprintf(
         paste0(
           "`parameter` \"%s\" only affects the confidence set, which ",
           "lago_sensitivity() does not compute (it forces ",
@@ -253,35 +264,47 @@ lago_sensitivity <- function(object = NULL, ..., parameter, values,
           "\"cost_multiplier\"."
         ),
         parameter
-      ))
+      ),
+      argument = "parameter",
+      fix = "Sweep a parameter that changes the recommendation, such as \"outcome_goal\"."
+      )
     }
     # these only change the recommendation together with another input, so
     # without it every row would be the same
     if (identical(parameter, "time_effect_optimization_value") &&
       !isTRUE(dots[["include_time_effects"]])) {
-      stop(paste(
+      lago_abort("sweep_parameter_no_effect", paste(
         "`parameter` \"time_effect_optimization_value\" only affects the",
         "recommendation when include_time_effects = TRUE, so sweeping it",
         "without time effects would return identical rows. Set",
         "include_time_effects = TRUE, or sweep another parameter."
-      ))
+      ),
+      argument = "include_time_effects",
+      fix = "Set include_time_effects = TRUE or sweep another parameter."
+      )
     }
     if (parameter %in% c(
       "icc", "num_centers_in_next_stage", "patients_per_center_in_next_stage"
     ) && is.null(dots[["power_goal"]])) {
-      stop(sprintf(paste(
+      lago_abort("sweep_parameter_no_effect", sprintf(paste(
         "`parameter` \"%s\" only affects the recommendation through the",
         "power goal, so sweeping it without a power_goal would return",
         "identical rows. Set power_goal, or sweep another parameter."
-      ), parameter))
+      ), parameter),
+      argument = "power_goal",
+      fix = "Set power_goal or sweep another parameter."
+      )
     }
     if (identical(parameter, "shrinkage_threshold")) {
-      stop(paste(
+      lago_abort("sweep_parameter_no_effect", paste(
         "`parameter` \"shrinkage_threshold\" is not used by",
         "lago_optimization(), so sweeping it would return identical rows.",
         "Sweep a parameter that affects the recommendation, such as",
         "\"outcome_goal\" or \"power_goal\", or use \"cost_multiplier\"."
-      ))
+      ),
+      argument = "parameter",
+      fix = "Sweep a parameter that changes the recommendation, such as \"outcome_goal\"."
+      )
     }
   }
 
@@ -297,7 +320,14 @@ lago_sensitivity <- function(object = NULL, ..., parameter, values,
   } else {
     "`values` must be a non-empty numeric vector."
   }
-  if (missing(values)) stop(values_message)
+  values_fix <- if (period_mode) {
+    "Give values as a vector of periods, as numbers, labels or dates."
+  } else {
+    "Give values as a numeric vector with at least one value."
+  }
+  if (missing(values)) {
+    lago_abort("sweep_values_invalid", values_message, argument = "values", fix = values_fix)
+  }
   # a lone NA is logical, so a period sweep reads NA alone as a numeric NA
   if (period_mode && is.logical(values) && length(values) > 0L && all(is.na(values))) {
     values <- as.numeric(values)
@@ -305,7 +335,7 @@ lago_sensitivity <- function(object = NULL, ..., parameter, values,
   labels_ok <- period_mode && (is.character(values) || is.factor(values) ||
     inherits(values, c("Date", "POSIXt")))
   if (length(values) == 0L || !(is.numeric(values) || labels_ok)) {
-    stop(values_message)
+    lago_abort("sweep_values_invalid", values_message, argument = "values", fix = values_fix)
   }
   # the period column of the data, or NULL when there is none
   period_col <- as.list(dots[["data"]])[["period"]]
@@ -314,10 +344,10 @@ lago_sensitivity <- function(object = NULL, ..., parameter, values,
   # NaN is not NA here, so it is still refused as not finite
   na_value <- if (is.numeric(values)) is.na(values) & !is.nan(values) else is.na(values)
   if (period_mode && any(na_value) && !na_period) {
-    stop(paste(
+    lago_abort("sweep_values_not_finite", paste(
       "`values` must not contain NA, unless the 'period' column is a factor",
       "with an explicit NA level, made with addNA()."
-    ))
+    ), argument = "values", fix = "Remove the NA values from values.")
   }
   # a date-time is labeled in the time zone of the period column, as in
   # lago_optimization(), so the same instant in another time zone is the same
@@ -337,7 +367,9 @@ lago_sensitivity <- function(object = NULL, ..., parameter, values,
   }
   # an NA that selects the NA level of the period column is not checked
   if (!labels_ok && any(!is.finite(values[!(na_value & na_period)]))) {
-    stop("`values` must be all finite (no NA, NaN, or Inf).")
+    lago_abort("sweep_values_not_finite", "`values` must be all finite (no NA, NaN, or Inf).",
+      argument = "values", fix = "Remove the NA, NaN and Inf values from values."
+    )
   }
 
   # --- cost_multiplier-specific validation ----------------------------------
@@ -348,17 +380,17 @@ lago_sensitivity <- function(object = NULL, ..., parameter, values,
   scale_unit_costs <- cost_mode && is.null(dots[["cost_list_of_vectors"]])
   if (cost_mode) {
     if (scale_unit_costs && is.null(dots[["unit_costs"]])) {
-      stop(paste(
+      lago_abort("sweep_costs_missing", paste(
         "`parameter = \"cost_multiplier\"` requires `cost_list_of_vectors` or",
         "`unit_costs`, in `...` or stored on `object` (the baseline costs to",
         "scale)."
-      ))
+      ), argument = "unit_costs", fix = "Give unit_costs or cost_list_of_vectors as the baseline costs.")
     }
     if (any(values <= 0)) {
-      stop(paste(
+      lago_abort("sweep_multiplier_not_positive", paste(
         "For `parameter = \"cost_multiplier\"`, all `values` must be",
         "positive; a non-positive cost multiplier is not meaningful."
-      ))
+      ), argument = "values", fix = "Give only cost multipliers above 0.")
     }
   }
 
@@ -375,17 +407,19 @@ lago_sensitivity <- function(object = NULL, ..., parameter, values,
   reserved <- c("value", "rec_int_cost", "est_outcome_goal", "status")
   clashing <- intersect(gsub("`", "", guess_components), reserved)
   if (length(clashing) > 0) {
-    stop(paste0(
+    lago_abort("component_name_reserved", paste0(
       "The intervention component(s) ", paste0("'", clashing, "'", collapse = ", "),
       " have the name of a column of the lago_sensitivity() result (",
       paste(reserved, collapse = ", "), "). Rename them in the data."
-    ))
+    ), argument = "intervention_components", fix = "Rename these component columns in the data.")
   }
 
   # --- run the sweep --------------------------------------------------------
   n <- length(values)
   runs <- vector("list", n)
   errors <- rep(NA_character_, n)
+  # the code of each failed run, NA when its error was not a LAGO error
+  error_codes <- rep(NA_character_, n)
   # every run validates the same inputs, so each input note is shown once
   once <- show_each_input_note_once()
   # no swept input changes the outcome model, so the runs share one fit
@@ -415,6 +449,7 @@ lago_sensitivity <- function(object = NULL, ..., parameter, values,
     )
     if (inherits(res, "error")) {
       errors[i] <- conditionMessage(res)
+      if (inherits(res, "lago_error")) error_codes[i] <- res$code
       # leave runs[[i]] as its pre-allocated NULL (do NOT assign NULL, which
       # would delete the element and shift the list).
     } else {
@@ -500,6 +535,9 @@ lago_sensitivity <- function(object = NULL, ..., parameter, values,
   if (any(!ok)) {
     attr(df, "error_messages") <- stats::setNames(
       errors[!ok], as.character(values[!ok])
+    )
+    attr(df, "error_codes") <- stats::setNames(
+      error_codes[!ok], as.character(values[!ok])
     )
   }
   class(df) <- c("lago_sensitivity", "data.frame")
@@ -808,25 +846,25 @@ plot.lago_sensitivity <- function(x, show = c("cost", "components"), ...) {
 # lago_optimization() call given first and unnamed.
 stored_call_args <- function(object) {
   if (is.data.frame(object)) {
-    stop(paste(
+    lago_abort("object_is_data_frame", paste(
       "The first argument is a data frame, but it is read as `object`, which",
       "must be a `lago` result from lago_optimization(). Name the data, as in",
       "data = my_data."
-    ))
+    ), argument = "object", fix = "Name the data argument, as in data = my_data.")
   }
   if (!inherits(object, "lago")) {
-    stop(paste(
+    lago_abort("not_a_lago_result", paste(
       "`object` must be a `lago` result from lago_optimization(). Pass the",
       "lago_optimization() arguments directly if you do not have one."
-    ))
+    ), argument = "object", fix = "Pass a result of lago_optimization() or pass its arguments directly.")
   }
   stored <- attr(object, "lago_call_args")
   if (is.null(stored)) {
-    stop(paste(
+    lago_abort("object_without_call_args", paste(
       "`object` does not carry its call arguments (it was created by an",
       "older version of lago_optimization()). Refit with the current version",
       "of the package, or pass the lago_optimization() arguments directly."
-    ))
+    ), argument = "object", fix = "Refit with the current version or pass the lago_optimization() arguments directly.")
   }
   stored
 }
@@ -840,11 +878,11 @@ stored_call_args <- function(object) {
 merge_call_args <- function(stored, overrides) {
   # an unnamed argument has no stored argument to override, so it would be lost
   if (length(overrides) && (is.null(names(overrides)) || any(names(overrides) == ""))) {
-    stop(paste(
+    lago_abort("dots_unnamed", paste(
       "Every argument in `...` must be named when `object` is given, such as",
       "outcome_goal = 30, since it overrides the argument of that name stored",
       "on `object`. An unnamed argument would be dropped."
-    ))
+    ), argument = "...", fix = "Name every argument in the call, as in outcome_goal = 30.")
   }
   merged <- stored
   older <- !"unit_cost_doses" %in% names(stored)

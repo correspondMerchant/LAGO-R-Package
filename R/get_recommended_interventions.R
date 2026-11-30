@@ -135,9 +135,13 @@ refuse_if_all_restarts_failed <- function(results,
                                           aliased_coef_names = character(0)) {
   if (all(is.na(results))) {
     if (length(aliased_coef_names) > 0) {
-      stop(rank_deficient_outcome_message(aliased_coef_names))
+      lago_abort("model_rank_deficient",
+        rank_deficient_outcome_message(aliased_coef_names),
+        argument = NULL,
+        fix = "Drop or combine the collinear predictors and fit again."
+      )
     }
-    stop(paste(
+    lago_abort("optimization_failed", paste(
       "Numerical optimization failed to find a solution.",
       "Please consider using the 'grid_search' method by",
       "setting the 'optimization_method' parameter to",
@@ -145,7 +149,10 @@ refuse_if_all_restarts_failed <- function(results,
       "'optimization_grid_search_step_size' parameter.",
       "This problem usually occurs when you have more than",
       "three intervention components."
-    ))
+    ),
+      argument = "optimization_method",
+      fix = "Set optimization_method to grid_search and give a grid step size."
+    )
   }
   invisible(NULL)
 }
@@ -190,15 +197,22 @@ refuse_if_no_grid_outcome <- function(all_outcomes,
                                      aliased_coef_names = character(0)) {
   if (anyNA(all_outcomes)) {
     if (length(aliased_coef_names) > 0) {
-      stop(rank_deficient_outcome_message(aliased_coef_names))
+      lago_abort("model_rank_deficient",
+        rank_deficient_outcome_message(aliased_coef_names),
+        argument = NULL,
+        fix = "Drop or combine the collinear predictors and fit again."
+      )
     }
-    stop(paste(
+    lago_abort("grid_outcome_missing", paste(
       "The estimated outcome could not be computed at every intervention on",
       "the grid, so none of them can be compared against the outcome goal.",
       "This means the outcome model produced a missing estimated outcome.",
       "Please check the fitted outcome model and the values supplied for the",
       "center weights, the center characteristics and the time effect."
-    ))
+    ),
+      argument = NULL,
+      fix = "Check the fitted model and the values given for the center weights, the center characteristics and the time effect."
+    )
   }
   invisible(NULL)
 }

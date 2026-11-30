@@ -79,10 +79,13 @@ continuous_vcov_raw <- function(X, model, outcome_data, link) {
     positive <- prior_weights > 0
     residual_df <- sum(positive) - n_params
     if (residual_df <= 0) {
-      stop(paste0(
+      lago_abort("residual_df_nonpositive", paste0(
         "Continuous identity covariance requires positive residual ",
         "degrees of freedom among positive weight rows."
-      ))
+      ),
+        argument = NULL,
+        fix = "Give the model more rows with a positive weight, or fewer predictors."
+      )
     }
     if (unit_weights) {
       residuals <- outcome_data - fitted_values
@@ -164,7 +167,11 @@ xtx_inverse <- function(X, w = NULL) {
   Xw <- if (is.null(w)) X else sqrt(w) * X
   q <- qr(Xw)
   if (q$rank < ncol(Xw)) {
-    stop("system is computationally singular: the design matrix is not of full rank")
+    lago_abort("design_singular",
+      "system is computationally singular: the design matrix is not of full rank",
+      argument = NULL,
+      fix = "Drop or combine the collinear predictors and fit again."
+    )
   }
   inv <- chol2inv(qr.R(q))
   back <- order(q$pivot)

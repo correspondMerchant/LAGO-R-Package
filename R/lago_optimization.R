@@ -472,7 +472,11 @@ lago_optimization <- function(
   }
 
   if (!is.logical(quiet) || length(quiet) != 1 || is.na(quiet)) {
-    stop("'quiet' must be TRUE or FALSE.")
+    lago_abort("quiet_invalid",
+      "'quiet' must be TRUE or FALSE.",
+      argument = "quiet",
+      fix = "Set quiet to TRUE or FALSE."
+    )
   }
   if (!quiet) cli::cli_alert_info("Starting LAGO Optimization")
 

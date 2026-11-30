@@ -101,21 +101,15 @@ lago_report <- function(x,
     cli::cli_abort(c(
       "{.arg x} must be a {.cls lago} object.",
       "i" = "Pass the value returned by {.fn lago_optimization}."
-    ))
+    ), class = c("lago_error_not_a_lago_result", "lago_error"), code = "not_a_lago_result",
+      argument = "x", fix = "Pass the result of lago_optimization() as x.")
   }
 
   # rmarkdown + knitr render the template; jsonlite serializes the data the
   # interactive D3 plots read. All three are Suggests-only, so guard before
   # touching them.
   needed_pkgs <- c("rmarkdown", "knitr", "jsonlite")
-  missing_pkgs <- needed_pkgs[
-    !vapply(
-      needed_pkgs,
-      requireNamespace,
-      logical(1),
-      quietly = TRUE
-    )
-  ]
+  missing_pkgs <- .lago_missing_packages(needed_pkgs)
   if (length(missing_pkgs) > 0) {
     # Build a copy-pasteable, valid install command with quoted package names.
     # Interpolating the bare vector inside {.code} would collapse to
@@ -128,13 +122,16 @@ lago_report <- function(x,
     cli::cli_abort(c(
       "{.fn lago_report} needs the {.pkg {missing_pkgs}} package{?s}.",
       "i" = "Install {?it/them} with {.code {install_hint}}."
-    ))
+    ), class = c("lago_error_package_missing", "lago_error"), code = "package_missing",
+      argument = NULL, fix = "Install the missing packages and try again.")
   }
 
   template <- .lago_report_template()
   if (!nzchar(template) || !file.exists(template)) {
     cli::cli_abort(
-      "Could not find the bundled report template {.file lago_report.Rmd}."
+      "Could not find the bundled report template {.file lago_report.Rmd}.",
+      class = c("lago_error_internal", "lago_error"), code = "internal",
+      argument = NULL, fix = "Reinstall the LAGOtrials package."
     )
   }
 
@@ -142,7 +139,9 @@ lago_report <- function(x,
     output_file <- tempfile(fileext = ".html")
   }
   if (!is.character(output_file) || length(output_file) != 1 || is.na(output_file) || !nzchar(output_file)) {
-    cli::cli_abort("{.arg output_file} must be one path, or {.code NULL} for a temporary file.")
+    cli::cli_abort("{.arg output_file} must be one path, or {.code NULL} for a temporary file.",
+      class = c("lago_error_output_file_invalid", "lago_error"), code = "output_file_invalid",
+      argument = "output_file", fix = "Give output_file as one file path, or leave it NULL.")
   }
   # a folder gets the report inside it, not a file named after it next to it
   if (dir.exists(output_file)) {
@@ -151,7 +150,8 @@ lago_report <- function(x,
     cli::cli_abort(c(
       "The folder {.file {output_file}} does not exist.",
       "i" = "Create it first, or give a file path that ends in {.file .html}."
-    ))
+    ), class = c("lago_error_output_folder_missing", "lago_error"), code = "output_folder_missing",
+      argument = "output_file", fix = "Create the folder first, or give a file path that ends in .html.")
   }
   # The folder of the report is created when it is missing, from its nearest
   # folder that exists. A file in the way cannot become a folder, and a folder
@@ -162,13 +162,15 @@ lago_report <- function(x,
     cli::cli_abort(c(
       "The report cannot be written in {.file {parent}}, because it is a file and not a folder.",
       "i" = "Give a path in a folder for {.arg output_file}."
-    ))
+    ), class = c("lago_error_output_folder_is_file", "lago_error"), code = "output_folder_is_file",
+      argument = "output_file", fix = "Give a path inside a folder for output_file.")
   }
   if (dir.exists(parent) && file.access(parent, 2) != 0) {
     cli::cli_abort(c(
       "The report {.file {output_file}} cannot be written, because the folder {.file {parent}} cannot be written in.",
       "i" = "Give a path in a folder you can write in for {.arg output_file}."
-    ))
+    ), class = c("lago_error_output_folder_not_writable", "lago_error"), code = "output_folder_not_writable",
+      argument = "output_file", fix = "Give a path inside a folder you can write in.")
   }
   # The report is always HTML. Another extension would make pandoc fail (.pdf)
   # or write HTML into a file of another kind, such as a user's .Rmd file.
@@ -176,7 +178,8 @@ lago_report <- function(x,
     cli::cli_abort(c(
       "{.arg output_file} must end in {.file .html} or {.file .htm}, not {.file {basename(output_file)}}.",
       "i" = "{.fn lago_report} writes an HTML file only."
-    ))
+    ), class = c("lago_error_output_file_not_html", "lago_error"), code = "output_file_not_html",
+      argument = "output_file", fix = "Give output_file a name that ends in .html.")
   }
   # A missing or empty title would leave the page with the name of a working
   # file as its title, so the default title is used instead.
@@ -193,7 +196,8 @@ lago_report <- function(x,
     cli::cli_abort(c(
       "{.arg title} is not valid UTF-8 text.",
       "i" = "Give the title as UTF-8 text, or mark text in another encoding with {.fn Encoding}, such as {.code Encoding(title) <- \"latin1\"}."
-    ))
+    ), class = c("lago_error_title_not_utf8", "lago_error"), code = "title_not_utf8",
+      argument = "title", fix = "Give the title as UTF-8 text, or mark its encoding with Encoding().")
   }
   title <- enc2utf8(title)
   title <- title[!is.na(title) & nzchar(trimws(title))]
@@ -207,7 +211,8 @@ lago_report <- function(x,
     cli::cli_abort(c(
       "Every argument of {.fn lago_report} passed on to {.fn rmarkdown::render} must be named.",
       "i" = "For example, use {.code quiet = FALSE}."
-    ))
+    ), class = c("lago_error_render_argument_unnamed", "lago_error"), code = "render_argument_unnamed",
+      argument = "...", fix = "Name every extra argument, such as quiet = FALSE.")
   }
   # R matches a name that is only the start of an argument name, so run_p
   # would reach run_pandoc past the checks below. charmatch() finds such a
@@ -220,14 +225,16 @@ lago_report <- function(x,
       "Write the names of the arguments of {.fn lago_report} passed on to {.fn rmarkdown::render} in full.",
       "x" = "{.arg {partial}} {?is/are} only the start of {?an argument name/argument names}.",
       "i" = "For example, use {.code quiet = FALSE}, not {.code qui = FALSE}."
-    ))
+    ), class = c("lago_error_render_argument_partial", "lago_error"), code = "render_argument_partial",
+      argument = partial[1], fix = "Write the full name of each argument passed on to rmarkdown::render().")
   }
   fixed <- intersect(names(dots), c("input", "output_dir", "params"))
   if (length(fixed) > 0) {
     cli::cli_abort(c(
       "{.fn lago_report} sets {.arg {fixed}} itself.",
       "i" = "Choose where the report goes with {.arg output_file}, and its title with {.arg title}."
-    ))
+    ), class = c("lago_error_render_argument_reserved", "lago_error"), code = "render_argument_reserved",
+      argument = fixed[1], fix = "Leave this argument out and use output_file and title instead.")
   }
   # The report is always one self-contained HTML file. These arguments would
   # make another kind of output, a page that needs files next to it, or no
@@ -237,10 +244,13 @@ lago_report <- function(x,
     cli::cli_abort(c(
       "{.fn lago_report} does not accept {.arg {kind}}.",
       "i" = "The report is always one self-contained HTML file."
-    ))
+    ), class = c("lago_error_render_argument_not_allowed", "lago_error"), code = "render_argument_not_allowed",
+      argument = kind[1], fix = "Leave this argument out, since the report is always one HTML file.")
   }
   if ("quiet" %in% names(dots) && !(isTRUE(dots$quiet) || isFALSE(dots$quiet))) {
-    cli::cli_abort("{.arg quiet} must be {.code TRUE} or {.code FALSE}.")
+    cli::cli_abort("{.arg quiet} must be {.code TRUE} or {.code FALSE}.",
+      class = c("lago_error_quiet_not_logical", "lago_error"), code = "quiet_not_logical",
+      argument = "quiet", fix = "Set quiet to TRUE or FALSE.")
   }
   render_args <- utils::modifyList(
     list(quiet = TRUE, envir = new.env(parent = globalenv())),
@@ -329,6 +339,12 @@ lago_report <- function(x,
   names(df) <- .lago_md_escape(names(df))
   if (.row_names_info(df) > 0) rownames(df) <- .lago_md_escape(rownames(df))
   df
+}
+
+# The Suggests packages of the report that are not installed, in a function of
+# its own so a test can make one look missing.
+.lago_missing_packages <- function(pkgs) {
+  pkgs[!vapply(pkgs, requireNamespace, logical(1), quietly = TRUE)]
 }
 
 # The bundled report template, in a function of its own so a test can point it
