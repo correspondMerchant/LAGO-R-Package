@@ -3,7 +3,8 @@
 lago_codes_used <- function() {
   files <- list.files(testthat::test_path("..", "..", "R"), pattern = "[.]R$", full.names = TRUE)
   if (length(files) == 0) skip("the R sources are not available")
-  text <- unlist(lapply(files, readLines, warn = FALSE))
+  # one string, since a call can put its code on the next line
+  text <- paste(unlist(lapply(files, readLines, warn = FALSE)), collapse = "\n")
   hits <- regmatches(text, gregexpr("(lago_abort|lago_error)\\(\\s*\"[a-z0-9_]+\"", text))
   unique(sub(".*\"([a-z0-9_]+)\"", "\\1", unlist(hits)))
 }

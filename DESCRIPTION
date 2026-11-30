@@ -28,14 +28,13 @@ URL: https://correspondmerchant.github.io/LAGO-R-Package/, https://github.com/co
 BugReports: https://github.com/correspondMerchant/LAGO-R-Package/issues
 Encoding: UTF-8
 LazyData: true
-Imports: rje, NlcOptim, cli, bslib (>= 0.7.0), shiny (>= 1.8.1), htmltools, ggplot2, shinyjs, Rcpp, later
+Imports: rje, NlcOptim, cli, bslib (>= 0.7.0), shiny (>= 1.8.1), htmltools, ggplot2, shinyjs, Rcpp, later, jsonlite
 LinkingTo: Rcpp
 Suggests:
     testthat (>= 3.0.0),
     tibble,
     knitr,
     rmarkdown,
-    jsonlite,
     spelling
 VignetteBuilder: knitr
 Config/testthat/edition: 3
