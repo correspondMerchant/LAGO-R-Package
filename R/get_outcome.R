@@ -75,7 +75,11 @@ get_outcome <- function(
       center_weights_for_outcome_goal * linear_predictor
     )
   } else {
-    stop(unsupported_link_message(link))
+    lago_abort("link_unsupported",
+      unsupported_link_message(link),
+      argument = "link",
+      fix = "Use one of the supported links, logit or identity."
+    )
   }
 
   return(outcome)
@@ -276,6 +280,10 @@ flip_outcome_scale <- function(value, link) {
   } else if (link == "identity") {
     -1 * value
   } else {
-    stop(unsupported_link_message(link))
+    lago_abort("link_unsupported",
+      unsupported_link_message(link),
+      argument = "link",
+      fix = "Use one of the supported links, logit or identity."
+    )
   }
 }
