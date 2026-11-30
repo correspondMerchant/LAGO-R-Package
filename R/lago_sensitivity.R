@@ -853,7 +853,7 @@ stored_call_args <- function(object) {
     ), argument = "object", fix = "Name the data argument, as in data = my_data.")
   }
   if (!inherits(object, "lago")) {
-    lago_abort("object_not_lago", paste(
+    lago_abort("not_a_lago_result", paste(
       "`object` must be a `lago` result from lago_optimization(). Pass the",
       "lago_optimization() arguments directly if you do not have one."
     ), argument = "object", fix = "Pass a result of lago_optimization() or pass its arguments directly.")

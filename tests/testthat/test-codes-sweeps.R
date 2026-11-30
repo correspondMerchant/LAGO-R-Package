@@ -109,7 +109,7 @@ test_that("a bad object is refused with a code", {
   expect_identical(e$code, "object_is_data_frame")
   expect_identical(e$argument, "object")
   e <- sweeps_error(lago_sensitivity(list(1), parameter = "outcome_goal", values = 30))
-  expect_identical(e$code, "object_not_lago")
+  expect_identical(e$code, "not_a_lago_result")
   expect_identical(e$argument, "object")
   old <- structure(list(), class = "lago")
   e <- sweeps_error(lago_budget(old, budget = 10))
