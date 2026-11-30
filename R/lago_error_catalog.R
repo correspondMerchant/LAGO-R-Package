@@ -8,15 +8,19 @@
 .lago_errors_base <- data.frame(
   code = c(
     "bounds_order",
+    "cluster_id_missing",
     "cost_fxn_type_invalid",
     "internal",
-    "not_a_lago_result"
+    "not_a_lago_result",
+    "time_effect_value_invalid"
   ),
   description = c(
     "A lower bound of an intervention component is above its upper bound.",
+    "A cluster id is missing.",
     "The default cost function type is not one the package knows.",
     "A problem inside the package, not in the input. Please report it.",
-    "The object given is not a result of lago_optimization(), lago_sensitivity() or lago_budget()."
+    "The object given is not a result of lago_optimization(), lago_sensitivity() or lago_budget().",
+    "The time effect value is not a single non missing value."
   ),
   stringsAsFactors = FALSE
 )

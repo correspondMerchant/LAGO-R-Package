@@ -502,3 +502,17 @@ test_that("refusals of the power goal carry codes", {
   expect_lago_code(power_err(icc = 0.1), "cluster_id_missing", "power_goal_cluster_id")
   expect_lago_code(power_err(icc = 0.1, power_goal_cluster_id = "one_cluster"), "too_few_clusters", "icc")
 })
+
+test_that("missing center characteristic values get their own message", {
+  e <- tryCatch(
+    suppressWarnings(lago_optimization(
+      data = mtcars, outcome_name = "mpg", outcome_type = "continuous",
+      intervention_components = c("gear", "qsec"), intervention_lower_bounds = c(3, 14),
+      intervention_upper_bounds = c(5, 23), cost_list_of_vectors = list(c(0, 4), c(4, 6)),
+      outcome_goal = 25, center_characteristics = "wt", quiet = TRUE
+    )),
+    lago_error = function(e) e
+  )
+  expect_identical(e$code, "center_characteristic_values_invalid")
+  expect_match(conditionMessage(e), "is NULL", fixed = TRUE)
+})

@@ -38,7 +38,6 @@
     "center_effects_needed",
     "center_not_found",
     "weights_sum_not_one",
-    "time_effect_value_invalid",
     "interaction_terms_missing",
     "interaction_terms_off",
     "main_components_missing",
@@ -46,7 +45,6 @@
     "interaction_parts_not_main",
     "interaction_column_mismatch",
     "bounds_negative",
-    "bounds_order",
     "unit_cost_doses_invalid",
     "costs_missing",
     "goals_missing",
@@ -55,7 +53,6 @@
     "group_values_invalid",
     "group_arm_empty",
     "next_stage_missing",
-    "cluster_id_missing",
     "too_few_clusters"
   ),
   description = c(
@@ -94,7 +91,6 @@
     "Center weights are given while center effects are turned off.",
     "The center named for the optimization is not a center in the data.",
     "The center weights do not sum to 1.",
-    "Time effects are asked for without one valid period to optimize for.",
     "Interaction terms are asked for, but intervention_components has none.",
     "intervention_components has interaction terms, but interaction terms are turned off.",
     "Interaction terms are asked for without main_components.",
@@ -102,7 +98,6 @@
     "A part of an interaction term is not in main_components.",
     "An interaction column does not hold the product of its components.",
     "A lower bound of an intervention component is negative.",
-    "An upper bound is below its lower bound.",
     "unit_cost_doses is not one finite dose for each unit cost.",
     "Neither unit_costs nor cost_list_of_vectors is given.",
     "Neither outcome_goal nor power_goal is given.",
@@ -111,7 +106,6 @@
     "The group column has values other than treatment and control.",
     "An arm of the group column has no rows with an observed outcome.",
     "A power goal is given without the size of the next stage.",
-    "A nonzero icc is given without power_goal_cluster_id.",
     "An arm has fewer than two clusters, so the icc design effect cannot be computed."
   ),
   stringsAsFactors = FALSE

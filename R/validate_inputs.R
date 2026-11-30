@@ -475,6 +475,20 @@ validate_inputs <- function(
       drop_1d_array(center_characteristics_optimization_values)
     # check if center_characteristics_optimization_values
     # is a numeric vector type
+    # check if center_characteristics_optimization_values is not null, before
+    # its type, so NULL gets this clearer message
+    if (is.null(center_characteristics_optimization_values)) {
+      lago_abort("center_characteristic_values_invalid", paste0(
+        "center_characteristics_optimization_values is NULL. ",
+        "You decided to include center characteristics in ",
+        "the model, please either provide values of the ",
+        "center characteristics for LAGO optimization, ",
+        "or consider dropping the center characteristics."
+      ),
+        argument = "center_characteristics_optimization_values",
+        fix = "Give one number for each center characteristic, or drop center_characteristics."
+      )
+    }
     if (!(is.vector(center_characteristics_optimization_values) &&
       is.numeric(center_characteristics_optimization_values))) {
       lago_abort("not_numeric", paste0(
@@ -484,16 +498,6 @@ validate_inputs <- function(
         argument = "center_characteristics_optimization_values",
         fix = "Give one number for each center characteristic."
       )
-    }
-    # check if center_characteristics_optimization_values is not null
-    if (is.null(center_characteristics_optimization_values)) {
-      stop(paste0(
-        "center_characteristics_optimization_values is NULL. ",
-        "You decided to include center characteristics in ",
-        "the model, please either provide values of the ",
-        "center characteristics for LAGO optimization, ",
-        "or consider dropping the center characteristics."
-      ))
     }
     # check if length of center_characteristics_optimization_values is the same
     # as the length of center_characteristics
