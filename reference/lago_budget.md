@@ -134,6 +134,13 @@ An object of class `"lago_budget"`, a list with:
   The error of the first failed run when every run of a sweep failed,
   otherwise `NULL`.
 
+- run_error_code:
+
+  The code of that error from
+  [`lago_error_codes()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_error_codes.md),
+  `NA` when it was not a LAGO error, or `NULL` when `run_error` is
+  `NULL`.
+
 The object carries the attribute `power_goal_used`, `TRUE` when the
 search had a power goal. Every run then has to reach the outcome the
 power goal implies, so the cheapest intervention named when no

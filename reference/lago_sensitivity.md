@@ -144,7 +144,11 @@ run targeted, which a power goal can raise above the outcome goal, or
 `shrinking_method_used` (one value per run: `TRUE` when the goal was out
 of reach and the shrinking method gave the recommendation, `FALSE` when
 it was not used, or `NA` for a failed run), and, when any run failed,
-`error_messages` (the error text named by the failed values).
+`error_messages` (the error text named by the failed values) and
+`error_codes` (named the same way, the code of each failed run's error
+from
+[`lago_error_codes()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_error_codes.md),
+or `NA` when the error was not a LAGO error).
 
 ## Details
 

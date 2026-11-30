@@ -194,7 +194,9 @@ outcome goal, or <code>NA</code> for a failed run and for a run without a power 
 per run: <code>TRUE</code> when the goal was out of reach and the shrinking method gave
 the recommendation, <code>FALSE</code> when it was not used, or <code>NA</code> for a failed run),
 and, when any run failed, <code>error_messages</code> (the error text named by the
-failed values).</p>
+failed values) and <code>error_codes</code> (named the same way, the code of each
+failed run's error from <code><a href="lago_error_codes.html">lago_error_codes()</a></code>, or <code>NA</code> when the error was not
+a LAGO error).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

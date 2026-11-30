@@ -852,6 +852,18 @@ Generate a shareable report from an optimization result.
 - [`lago_report()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_report.md)
   : Generate an HTML report for a LAGO optimization result
 
+## For programs and AI agents
+
+Results as JSON with a fixed shape, a summary in plain words, and the
+codes of the errors.
+
+- [`lago_as_list()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_as_list.md)
+  [`lago_to_json()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_as_list.md)
+  [`lago_summary_text()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_as_list.md)
+  : A LAGO result as a plain list, as JSON, or as a short summary
+- [`lago_error_codes()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_error_codes.md)
+  : The codes of the errors LAGOtrials gives
+
 ## Methods
 
 Methods for the objects returned by the functions above.

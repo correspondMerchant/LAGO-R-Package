@@ -2,6 +2,67 @@
 
 ## LAGOtrials (development version)
 
+### For programs and AI agents
+
+- Every refusal of the package is now an error of class `"lago_error"`
+  that carries a `code`, the `argument` to change and a `fix`, one
+  sentence on how to fix the problem, beside the same message as before.
+  [`lago_error_codes()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_error_codes.md)
+  lists every code with a description, and the codes are stable. A
+  program can read them with
+  `tryCatch(..., lago_error = function(e) e$code)`. The runs of a
+  [`lago_sensitivity()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_sensitivity.md)
+  sweep that fail keep their codes in the `error_codes` attribute, and
+  [`lago_budget()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_budget.md)
+  gives `run_error_code` next to `run_error`.
+
+- New
+  [`lago_as_list()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_as_list.md)
+  and
+  [`lago_to_json()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_as_list.md)
+  turn a result of
+  [`lago_optimization()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_optimization.md),
+  [`lago_sensitivity()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_sensitivity.md)
+  or
+  [`lago_budget()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_budget.md)
+  into a plain list, or JSON text, with a fixed shape described by a
+  JSON Schema in `inst/schema/lago-result.schema.json`. Numbers keep all
+  their digits, so they read back as the same numbers.
+
+- New
+  [`lago_summary_text()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_as_list.md)
+  says in plain words what a result recommends and how sure the estimate
+  is, or that the goal is out of reach. The summary is in the JSON, at
+  the top of
+  [`lago_report()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_report.md),
+  and in the results of the Python wrapper and the MCP tools.
+
+- The Python wrapper raises `lago.LagoError`, a subclass of
+  `RRuntimeError`, when R refuses the inputs. Its `code`, `argument` and
+  `fix` say what is wrong, which argument to change and how. They are
+  None for an R error without a code.
+
+- `lago.sensitivity()` has an `error_code` column next to
+  `error_message`, and `lago.budget()` returns `run_error_code`.
+
+- An MCP error result has `code`, and when R gives them `argument` and
+  `fix`, as fields in its JSON text and in its structured content. Each
+  sensitivity run has `error_code`, and the budget tool returns
+  `run_error_code`.
+
+- The Python wrapper and the MCP tools now return the plain-language
+  summary: `summary` in the results of `lago.optimize()` and
+  `lago.budget()`, `attrs["summary"]` on the frame of
+  `lago.sensitivity()`, and `summary` in the MCP results.
+
+- `jsonlite` is now a required package, for
+  [`lago_to_json()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_as_list.md).
+
+- With center characteristics and no values for them, the error now says
+  the values are NULL, instead of saying they must be a numeric vector.
+
+### Other changes
+
 - The note under the coefficient table of a continuous outcome on the
   logit link now says the standard errors are a Gauss-Newton sandwich,
   the form a least squares fit of the logit curve uses, and the
