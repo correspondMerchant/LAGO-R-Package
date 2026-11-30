@@ -88,7 +88,9 @@ outcome goal, or \code{NA} for a failed run and for a run without a power goal),
 per run: \code{TRUE} when the goal was out of reach and the shrinking method gave
 the recommendation, \code{FALSE} when it was not used, or \code{NA} for a failed run),
 and, when any run failed, \code{error_messages} (the error text named by the
-failed values).
+failed values) and \code{error_codes} (named the same way, the code of each
+failed run's error from \code{\link[=lago_error_codes]{lago_error_codes()}}, or \code{NA} when the error was not
+a LAGO error).
 }
 \description{
 Trial designers often are unsure about some of the inputs to

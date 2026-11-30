@@ -96,6 +96,8 @@
 #'   \item{intention}{The `outcome_goal_intention` used.}
 #'   \item{run_error}{The error of the first failed run when every run of a
 #'   sweep failed, otherwise `NULL`.}
+#'   \item{run_error_code}{The code of that error from [lago_error_codes()],
+#'   `NA` when it was not a LAGO error, or `NULL` when `run_error` is `NULL`.}
 #' }
 #' The object carries the attribute `power_goal_used`, `TRUE` when the search
 #' had a power goal. Every run then has to reach the outcome the power goal
@@ -155,15 +157,17 @@ lago_budget <- function(object = NULL, ..., budget, n_grid = 25L,
   # --- validate budget / n_grid --------------------------------------------
   if (missing(budget) || !is.numeric(budget) || length(budget) != 1L ||
     !is.finite(budget) || budget <= 0) {
-    stop("`budget` must be a single positive, finite numeric value.")
+    lago_abort("budget_invalid", "`budget` must be a single positive, finite numeric value.",
+      argument = "budget", fix = "Give budget as one positive number."
+    )
   }
   # a fraction or text is refused rather than cut down to a whole number
   if (!is.numeric(n_grid) || length(n_grid) != 1L || !is.finite(n_grid) ||
     n_grid != round(n_grid) || n_grid < 2 || n_grid > .Machine$integer.max) {
-    stop(paste(
+    lago_abort("n_grid_invalid", paste(
       "`n_grid` must be a single integer >= 2, a whole number and not a",
       "fraction or text."
-    ))
+    ), argument = "n_grid", fix = "Give n_grid as one whole number of 2 or more.")
   }
   n_grid <- as.integer(n_grid)
 
@@ -174,10 +178,10 @@ lago_budget <- function(object = NULL, ..., budget, n_grid = 25L,
   if (is.null(intention)) intention <- "maximize"
   maximize <- !identical(intention, "minimize")
   if (is.null(data) || is.null(outcome_name) || is.null(outcome_type)) {
-    stop(paste(
+    lago_abort("budget_inputs_missing", paste(
       "`data`, `outcome_name` and `outcome_type` must be available (via",
       "`object` or `...`) to run a budget search."
-    ))
+    ), fix = "Pass a lago_optimization() result as object or give data, outcome_name and outcome_type.")
   }
   # each component gets a column of the search table, next to these fixed ones
   components <- if (isTRUE(base$include_interaction_terms) && !is.null(base$main_components)) {
@@ -191,14 +195,17 @@ lago_budget <- function(object = NULL, ..., budget, n_grid = 25L,
   )
   clashing <- intersect(gsub("`", "", components), reserved)
   if (length(clashing) > 0) {
-    stop(paste0(
+    lago_abort("component_name_reserved", paste0(
       "The intervention component(s) ", paste0("'", clashing, "'", collapse = ", "),
       " have the name of a column lago_budget() uses in its search (",
       paste(reserved, collapse = ", "), "). Rename them in the data."
-    ))
+    ), argument = "intervention_components", fix = "Rename these component columns in the data.")
   }
   if (!outcome_name %in% names(data)) {
-    stop(sprintf("`outcome_name` \"%s\" is not a column of `data`.", outcome_name))
+    lago_abort("budget_outcome_not_in_data",
+      sprintf("`outcome_name` \"%s\" is not a column of `data`.", outcome_name),
+      argument = "outcome_name", fix = "Give the name of a column of data as outcome_name."
+    )
   }
 
   # --- candidate outcome goals across the outcome's range -------------------
@@ -225,6 +232,7 @@ lago_budget <- function(object = NULL, ..., budget, n_grid = 25L,
   # each sweep validates the same inputs, so each input note is shown once overall
   once <- show_each_input_note_once()
   run_error <- NULL
+  run_error_code <- NULL
   # every sweep fits the same outcome model, so they share one fit
   if (open_fit_cache()) on.exit(close_fit_cache(), add = TRUE)
   sweep <- function(goals) {
@@ -258,6 +266,7 @@ lago_budget <- function(object = NULL, ..., budget, n_grid = 25L,
     # every goal failing is a problem with the inputs, so keep its error to report
     if (is.null(run_error) && nrow(sens) > 0 && all(sens$status == "error")) {
       run_error <<- unname(attr(sens, "error_messages")[1])
+      run_error_code <<- unname(attr(sens, "error_codes")[1])
     }
     comps <- attr(sens, "component_names")
     ok <- sens$status == "ok" &
@@ -590,6 +599,7 @@ lago_budget <- function(object = NULL, ..., budget, n_grid = 25L,
   result$component_names <- comps
   result$intention <- intention
   result$run_error <- run_error
+  result$run_error_code <- run_error_code
   class(result) <- "lago_budget"
   # whether the search had a power goal, for print()
   attr(result, "power_goal_used") <- !is.null(base$power_goal)
