@@ -145,7 +145,7 @@ sweep = lago.sensitivity(
 )
 sweep  # pandas.DataFrame: value, one column per component, rec_int_cost,
        # est_outcome_goal, status, shrinking_method_used, effective_outcome_goal,
-       # error_message
+       # error_message, error_code
 ```
 
 With `parameter="cost_multiplier"`, each run multiplies every coefficient of
@@ -185,7 +185,20 @@ messages = [str(w.message) for w in caught if issubclass(w.category, lago.LagoRW
 ```
 
 When an R function fails, the function first issues the warnings R gave before
-the error, and then raises the error.
+the error, and then raises the error as a `lago.LagoError`, a subclass of
+rpy2's `RRuntimeError`. Its message is the message of R. When R refused the
+inputs, the error also has `code` (a short stable name of the problem, listed by
+R's `lago_error_codes()`), `argument` (the argument to change) and `fix` (one
+sentence on how to fix it). Each is `None` when R does not give it, and all
+three are `None` for an R error without a code. A program can act on `code`
+instead of reading the message:
+
+```python
+try:
+    lago.optimize(data=df, ...)
+except lago.LagoError as err:
+    print(err.code, err.argument, err.fix)
+```
 
 Arguments can be plain Python values, numpy values, or pandas values. A pandas
 Series, Index or array (such as the result of `Series.unique()`, or an `Int64`
@@ -243,8 +256,10 @@ period.
 
 The data frames that `lago.sensitivity()` and the `frontier` of `lago.budget()`
 return have the default index 0, 1, 2 and so on. In a sensitivity result, the
-`error_message` of each failed run is the error of that run, and a run that
-did not fail has `None`. `n_grid` of `lago.budget()` takes a whole number, such
+`error_message` of each failed run is the error of that run, and its
+`error_code` is the code of that error. A run that did not fail has `None` for
+both, and so has `error_code` for an error without a code. The `run_error_code`
+of `lago.budget()` is the code of its `run_error`, or `None`. `n_grid` of `lago.budget()` takes a whole number, such
 as 25, 25.0 or `Decimal("25")`.
 
 The `object` argument of R's `lago_sensitivity()` and `lago_budget()`, which
@@ -299,12 +314,13 @@ runtime, exactly as for the wrapper. It is **not** an R-free install.
   `{"runs": [...], "warnings": [...]}`, with one record in `runs` per swept value
   (`value`, the recommended value per component, `rec_int_cost`,
   `est_outcome_goal`, `status`, `shrinking_method_used`, `effective_outcome_goal`
-  and `error_message`). `parameter` is a scalar numeric optimization argument,
+  `error_message` and `error_code`). `parameter` is a scalar numeric optimization argument,
   such as `"outcome_goal"`, or the special `"cost_multiplier"`.
 - **`budget`** finds the best outcome a `budget` can buy, with `n_grid` outcome
   goals to try (default 25). It returns `feasible`, `binding` (whether a better
   outcome would cost more), `rec_int`, `rec_int_cost`, `est_outcome`,
-  `outcome_goal`, `frontier` (the goals searched) and `run_error`.
+  `outcome_goal`, `frontier` (the goals searched), `run_error` and
+  `run_error_code`.
 
 The model tools take the arguments of `lago_optimization()`:
 
@@ -338,12 +354,18 @@ once, such as a recommendation for a center outside the centers in the data. An
 agent should pass them on with the numbers. A tool that fails returns
 `{"error": "...", "warnings": [...]}` with the package's own message, as a tool
 result marked as an error (`isError` true), so a client can tell it from a
-result. Its `warnings` holds the warnings R gave before the error. An argument
+result. Its `warnings` holds the warnings R gave before the error. When R
+refused the inputs, the error also has `code`, and when R gives them `argument`
+and `fix`, as in
+`{"error": "...", "warnings": [], "code": "...", "argument": "...", "fix": "..."}`.
+The error result has this JSON as its text and as its structured content, so a
+client can read the fields without parsing the text. An argument
 that does not fit the tool gives the same kind of error result: one of the
 wrong type, a missing required one, or one the tool does not take (the schema
 of each tool says `additionalProperties: false`). So does a call to a tool the
 server does not have. A `sensitivity` sweep where every run failed is an error
-result too, with the message of its first run and its `runs`.
+result too, with the message of its first run, its `runs`, and the `code` of
+the first run when it has one.
 
 `time_effect_optimization_value` names one period by its number or by its
 label, such as `"2024-Q2"`, and `center_effects_optimization_values` names one

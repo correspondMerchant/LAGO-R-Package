@@ -86,10 +86,15 @@ def in_r_context(fn):
 # Calls an R function with a list of arguments, and returns its value with the
 # warnings it gave, so they can be passed on to Python instead of only being
 # printed to the R console. An error is caught here too and returned as its
-# message, so the warnings R gave before it are not lost.
+# message, so the warnings R gave before it are not lost. A refusal of the
+# package is a condition of class "lago_error", and its code, argument and fix
+# are returned too, so a program can act on them without reading the message.
 _CALL_WITH_WARNINGS = """function(f, args) {
   warned <- character(0)
   failed <- NULL
+  code <- NULL
+  argument <- NULL
+  fix <- NULL
   value <- tryCatch(
     withCallingHandlers(do.call(f, args), warning = function(w) {
       warned <<- c(warned, conditionMessage(w))
@@ -97,11 +102,84 @@ _CALL_WITH_WARNINGS = """function(f, args) {
     }),
     error = function(e) {
       failed <<- conditionMessage(e)
+      if (inherits(e, "lago_error")) {
+        if (!is.null(e$code)) code <<- as.character(e$code)
+        if (!is.null(e$argument)) argument <<- as.character(e$argument)
+        if (!is.null(e$fix)) fix <<- paste(as.character(e$fix), collapse = " ")
+      }
       NULL
     }
   )
-  list(value = value, warnings = unique(warned), error = failed)
+  list(
+    value = value, warnings = unique(warned), error = failed,
+    code = code, argument = argument, fix = fix
+  )
 }"""
+
+
+_lago_error_class: list = []
+
+
+def _make_lago_error():
+    """The LagoError class, made on first use.
+
+    It is a subclass of rpy2's ``RRuntimeError``, and importing that loads the
+    R library, so the class is made when it is first needed and not when
+    ``lago`` is imported.
+    """
+    if _lago_error_class:
+        return _lago_error_class[0]
+    from rpy2.rinterface_lib.embedded import RRuntimeError
+
+    class LagoError(RRuntimeError):
+        """An error that the LAGOtrials R package gave.
+
+        Its message is the message of the R error. When the error is a
+        refusal of the package (an R condition of class ``"lago_error"``) it
+        also has:
+
+        * ``code``: a short stable name of the problem, such as
+          ``"bounds_order"``. R's ``lago_error_codes()`` lists them.
+        * ``argument``: the argument to change, or None.
+        * ``fix``: one sentence on how to fix the problem, or None.
+
+        All three are None when R gave another error. It is a subclass of
+        ``RRuntimeError``, so code that catches that still catches it.
+        """
+
+        def __init__(self, message, code=None, argument=None, fix=None):
+            super().__init__(message)
+            self.code = code
+            self.argument = argument
+            self.fix = fix
+
+        def __reduce__(self):
+            return (type(self), (str(self), self.code, self.argument, self.fix))
+
+    # pickle and the help name it as lago.LagoError, which lago gives
+    LagoError.__module__ = "lago"
+    LagoError.__qualname__ = "LagoError"
+    _lago_error_class.append(LagoError)
+    return LagoError
+
+
+def __getattr__(name):
+    if name == "LagoError":
+        return _make_lago_error()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def _r_text(value):
+    """An R character vector from an R error field as Python text.
+
+    None for NULL or NA, a str for one value and a list of str for more.
+    """
+    if value is None or _is_null(value):
+        return None
+    items = [None if _is_na(v) else str(v) for v in value]
+    if not items:
+        return None
+    return items[0] if len(items) == 1 else items
 
 
 # Result fields that are GENUINELY single-valued and should be presented to the
@@ -120,6 +198,7 @@ SCALAR_RESULT_FIELDS = frozenset({
     "est_outcome",
     "intention",
     "run_error",
+    "run_error_code",
     # lago_optimization() / get_confidence_set() numeric scalars
     "rec_int_cost",
     "est_outcome_goal",
@@ -815,8 +894,10 @@ def call_lago(name: str, kwargs: dict):
     Each warning the R function gives is issued again as a Python
     :class:`LagoRWarning`, so a caller can read it with
     :func:`warnings.catch_warnings`. When the R function fails, its warnings
-    are issued first, and then an ``RRuntimeError`` with the R error message
-    is raised.
+    are issued first, and then a :class:`LagoError` (a subclass of
+    ``RRuntimeError``) with the R error message is raised. When the R error is
+    a refusal of the package, the ``code``, ``argument`` and ``fix`` of the
+    error are set, and else they are None.
     """
     s = _ensure()
     rfunc = _get_rfunc(name)
@@ -834,9 +915,13 @@ def call_lago(name: str, kwargs: dict):
     failed = out.rx2("error")
     if not _is_null(failed):
         # raised after the warnings, so a caller gets both
-        from rpy2.rinterface_lib.embedded import RRuntimeError
-
-        raise RRuntimeError(python_hint(str(failed[0])))
+        fix = _r_text(out.rx2("fix"))
+        raise _make_lago_error()(
+            python_hint(str(failed[0])),
+            code=_r_text(out.rx2("code")),
+            argument=_r_text(out.rx2("argument")),
+            fix=python_hint(fix) if isinstance(fix, str) else fix,
+        )
     return out.rx2("value")
 
 
@@ -888,6 +973,22 @@ def r_sensitivity_to_df(result):
     # object dtype keeps None for a run that did not fail, where pandas 3
     # would make a text column with NaN
     out["error_message"] = pd.Series(messages, index=out.index, dtype=object)
+    # the code of the error of each failed run, when R gives one: None for a
+    # run that did not fail and for an error that has no code
+    codes = [None] * n
+    found = r_to_py(attr(result, "error_codes"))
+    found = list(found.values()) if isinstance(found, dict) else [
+        c[1] if isinstance(c, (tuple, list)) and len(c) == 2 else c for c in (found or [])
+    ]
+    if not isinstance(found, list):
+        found = [found]
+    found = [None if c is None or _is_na(c) else str(c) for c in found]
+    # one code per failed run, in the order of the runs, or one per run
+    rows = range(n) if len(found) == n else failed
+    for i, code in zip(rows, found):
+        if i in failed:
+            codes[i] = code
+    out["error_code"] = pd.Series(codes, index=out.index, dtype=object)
     # R numbers the rows 1, 2, ..., which rpy2 makes a text index
     return out.reset_index(drop=True)
 
