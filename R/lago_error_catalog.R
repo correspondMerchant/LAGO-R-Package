@@ -7,10 +7,14 @@
 # that each code is listed once, and that every listed code is used.
 .lago_errors_base <- data.frame(
   code = c(
+    "bounds_order",
+    "cost_fxn_type_invalid",
     "internal",
     "not_a_lago_result"
   ),
   description = c(
+    "A lower bound of an intervention component is above its upper bound.",
+    "The default cost function type is not one the package knows.",
     "A problem inside the package, not in the input. Please report it.",
     "The object given is not a result of lago_optimization(), lago_sensitivity() or lago_budget()."
   ),
