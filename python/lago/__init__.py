@@ -48,6 +48,7 @@ def __getattr__(name):
 
 __all__ = [
     "optimize",
+    "check_settings",
     "sensitivity",
     "budget",
     "get_confidence_set",
@@ -58,6 +59,56 @@ __all__ = [
 ]
 
 __version__ = "0.1.0"
+
+
+@_bridge.in_r_context
+def check_settings(
+    data,
+    outcome_name,
+    outcome_type,
+    intervention_components,
+    intervention_lower_bounds,
+    intervention_upper_bounds,
+    outcome_goal=None,
+    cost_list=None,
+    fit_model=True,
+    **kwargs,
+):
+    """Check the settings of a LAGO optimization without running it.
+
+    Calls R's ``lago_check_settings()``. It takes the arguments of
+    :func:`optimize` and checks them as ``lago_optimization()`` would, but
+    stops before the search for the recommendation, which is the slow part.
+    With ``fit_model=True`` (the default) it also fits the outcome model. It
+    does not raise on a problem with the settings: the problem is in the
+    result. The check stops at the first problem, so fix it and check again.
+
+    Returns a dict with ``ok`` (True when the settings would run), ``problem``
+    (None, or a dict with ``code``, ``argument``, ``fix`` and ``message``),
+    ``warnings``, ``notes``, ``settings`` (the settings with the defaults
+    filled in, when ``ok``) and ``summary``, a sentence in plain words.
+    """
+    import json
+
+    call_kwargs = dict(
+        data=data,
+        outcome_name=outcome_name,
+        outcome_type=outcome_type,
+        intervention_components=intervention_components,
+        intervention_lower_bounds=intervention_lower_bounds,
+        intervention_upper_bounds=intervention_upper_bounds,
+        fit_model=fit_model,
+    )
+    if outcome_goal is not None:
+        call_kwargs["outcome_goal"] = outcome_goal
+    if cost_list is not None:
+        call_kwargs["cost_list_of_vectors"] = cost_list
+    call_kwargs.update(kwargs)
+    result = _bridge.call_lago("lago_check_settings", call_kwargs)
+    out = json.loads(str(_bridge._get_rfunc("lago_to_json")(result)[0]))
+    for name in ("schema_version", "kind"):
+        out.pop(name, None)
+    return out
 
 
 @_bridge.in_r_context

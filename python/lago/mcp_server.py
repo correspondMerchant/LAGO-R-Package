@@ -13,6 +13,7 @@ an R-free install. See ``python/README.md``.
 Tools exposed
 -------------
 ``describe_data`` -> the columns of a dataset, to choose the arguments from
+``check_settings`` -> :func:`lago.check_settings` (check the optimize arguments, fast)
 ``optimize``      -> :func:`lago.optimize`   (a single LAGO optimization)
 ``sensitivity``   -> :func:`lago.sensitivity` (sweep one input, report the move)
 ``budget``        -> :func:`lago.budget`      (the best outcome a budget buys)
@@ -85,16 +86,19 @@ How to use them well:
 1. Call describe_data first. Choose the outcome, the components and their
    bounds, and any center characteristic value, from the columns and ranges it
    reports. A characteristic value outside the data is an extrapolation.
-2. Call optimize for the recommendation. Use sensitivity to show how it moves
+2. Call check_settings with the arguments you plan to give optimize. It is
+   fast, and returns the first problem with a `code` and a `fix`. Fix it and
+   check again until `ok` is true.
+3. Call optimize for the recommendation. Use sensitivity to show how it moves
    when one input changes, and budget to find the best outcome a budget buys.
-3. Report every entry of `warnings` together with the numbers. They are the
+4. Report every entry of `warnings` together with the numbers. They are the
    package's own caveats, such as a model component with no clear effect or a
    recommendation outside the data. Do not report a number without them.
-4. On the logit link, a binary outcome's estimated outcome and interval are
+5. On the logit link, a binary outcome's estimated outcome and interval are
    probabilities, and the interval is cut off at 0 and 1. An interval from 0
    to 1 means the data cannot pin the outcome down there. On the identity
    link the estimate can leave 0 to 1, and the warnings say so.
-5. `shrinking_method_used: true` means the goal cannot be reached within the
+6. `shrinking_method_used: true` means the goal cannot be reached within the
    bounds, and the recommendation falls short of it. Say so.
 """
 
@@ -749,6 +753,101 @@ def optimize(
 
 
 # --------------------------------------------------------------------------
+# Tool: check_settings
+# --------------------------------------------------------------------------
+@_with_model_doc
+def check_settings(
+    outcome_name: str,
+    outcome_type: str,
+    intervention_components: list[str],
+    intervention_lower_bounds: list[float],
+    intervention_upper_bounds: list[float],
+    cost_list_of_vectors: list[list[float]] | None = None,
+    data_csv: str | None = None,
+    data_records: list[dict] | None = None,
+    outcome_goal: float | None = None,
+    power_goal: float | None = None,
+    outcome_goal_intention: str = "maximize",
+    glm_family: str = "default",
+    link: str = "default",
+    center_characteristics: list[str] | None = None,
+    center_characteristics_optimization_values: list[float] | None = None,
+    num_centers_in_next_stage: int | None = None,
+    patients_per_center_in_next_stage: int | None = None,
+    power_goal_approach: str | None = None,
+    icc: list[float] | float | None = None,
+    power_goal_cluster_id: str | None = None,
+    confidence_set_grid_step_size: list[float] | None = None,
+    include_confidence_set: bool = True,
+    confidence_set_alpha: float | None = None,
+    unit_costs: list[float] | None = None,
+    default_cost_fxn_type: str | None = None,
+    unit_cost_doses: list[float] | None = None,
+    input_data_structure: str | None = None,
+    group_column: str | None = None,
+    treatment_value: str | float | None = None,
+    center_column: str | None = None,
+    period_column: str | None = None,
+    successes_column: str | None = None,
+    proportion_column: str | None = None,
+    total_column: str | None = None,
+    weights_column: str | None = None,
+    additional_covariates: list[str] | None = None,
+    include_center_effects: bool | None = None,
+    center_effects_optimization_values: str | float | None = None,
+    center_weights_for_outcome_goal: list[float] | dict[str, float] | None = None,
+    include_time_effects: bool | None = None,
+    time_effect_optimization_value: float | str | None = None,
+    include_interaction_terms: bool | None = None,
+    main_components: list[str] | None = None,
+    optimization_method: str | None = None,
+    optimization_grid_search_step_size: list[float] | None = None,
+    prev_recommended_interventions: list[float] | None = None,
+    fit_model: bool = True,
+) -> dict:
+    """Check the arguments of `optimize` without running it, fast.
+
+    Takes the same arguments as `optimize`, plus `fit_model` (default true:
+    also fit the outcome model). It checks them as `optimize` would, but stops
+    before the search for the recommendation, which is the slow part, so call
+    it first. It stops at the first problem: fix it and call again.
+    {model}
+    Returns `ok` (true when `optimize` would run with these arguments),
+    `problem` (null, or `code`, `argument`, `fix` and `message`), `warnings`,
+    `notes` (how the inputs were read), `settings` (when `ok`, what `optimize`
+    would use after it fills in its defaults, such as the family, the link and
+    the cost coefficients) and `summary`, one sentence in plain words. A
+    problem with the arguments is in `problem`, not an error result. {refusal}
+    """
+    p = dict(locals())
+    try:
+        data, outcome = _prepare_data(_resolve_data(data_csv, data_records), p)
+        extra = _model_kwargs(p, data)
+        extra["include_confidence_set"] = include_confidence_set
+        if confidence_set_grid_step_size is not None:
+            extra["confidence_set_grid_step_size"] = confidence_set_grid_step_size
+        if confidence_set_alpha is not None:
+            extra["confidence_set_alpha"] = confidence_set_alpha
+        with collect_warnings() as warned:
+            out = lago.check_settings(
+                data=data,
+                outcome_name=outcome,
+                outcome_type=outcome_type,
+                intervention_components=intervention_components,
+                intervention_lower_bounds=intervention_lower_bounds,
+                intervention_upper_bounds=intervention_upper_bounds,
+                outcome_goal=outcome_goal,
+                cost_list=cost_list_of_vectors,
+                fit_model=fit_model,
+                **extra,
+            )
+        out["warnings"] = list(out.get("warnings") or []) + [w for w in warned if w not in (out.get("warnings") or [])]
+        return out
+    except Exception as exc:  # noqa: BLE001 - surface a clean message, not a crash
+        return _error(exc, locals().get("warned"))
+
+
+# --------------------------------------------------------------------------
 # Tool 2: sensitivity
 # --------------------------------------------------------------------------
 @_with_model_doc
@@ -972,7 +1071,7 @@ def _worker_main(conn, parent_pid=None):
         import threading
 
         threading.Thread(target=_watch_parent, args=(parent_pid,), daemon=True).start()
-    tools = {fn.__name__: fn for fn in (describe_data, optimize, sensitivity, budget)}
+    tools = {fn.__name__: fn for fn in (describe_data, check_settings, optimize, sensitivity, budget)}
     while True:
         try:
             name, kwargs = conn.recv()
@@ -1136,7 +1235,7 @@ def _validation_message(exc, tool_name):
     return f"the arguments do not fit {tool_name}. " + " ".join(problems)
 
 
-for _fn in (describe_data, optimize, sensitivity, budget):
+for _fn in (describe_data, check_settings, optimize, sensitivity, budget):
     mcp.strict_tool(_fn, _run_in_worker(_fn))
 
 

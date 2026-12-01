@@ -518,6 +518,10 @@ lago_optimization <- function(
   }
   if (!quiet) Sys.sleep(0.25)
   if (!quiet) cli::cli_alert_success("Done")
+  # lago_check_settings() stops here when it is not to fit the model
+  if (identical(.lago_state$check_only, "inputs")) {
+    return(.lago_checked_settings(environment(), model = NULL))
+  }
 
   if (!quiet) cli::cli_alert_info("Fitting the outcome model...")
   # fit the outcome model
@@ -549,6 +553,10 @@ lago_optimization <- function(
       user_weights = captured_args$center_weights_for_outcome_goal,
       center_name = captured_args$center_effects_optimization_values
     )
+  }
+  # lago_check_settings() stops here, after the fit and before the search
+  if (identical(.lago_state$check_only, "model")) {
+    return(.lago_checked_settings(environment(), model = model))
   }
 
   if (!quiet) cli::cli_alert_info("Calculating the recommended intervention...")

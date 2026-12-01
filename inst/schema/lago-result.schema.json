@@ -2,72 +2,209 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://correspondmerchant.github.io/LAGO-R-Package/schema/lago-result.schema.json",
   "title": "LAGOtrials result",
-  "description": "The JSON of lago_to_json() for a result of lago_optimization(), lago_sensitivity() or lago_budget(). Numbers are not rounded. A missing value is null.",
+  "description": "The JSON of lago_to_json() for a result of lago_optimization(), lago_sensitivity(), lago_budget() or lago_check_settings(). Numbers are not rounded. A missing value is null.",
   "type": "object",
-  "required": ["schema_version", "kind", "summary"],
+  "required": [
+    "schema_version",
+    "kind",
+    "summary"
+  ],
   "properties": {
-    "schema_version": {"const": "1"},
-    "kind": {"enum": ["lago_optimization", "lago_sensitivity", "lago_budget"]},
-    "summary": {"type": "string", "description": "A short summary of the result in plain words."}
+    "schema_version": {
+      "const": "1"
+    },
+    "kind": {
+      "enum": [
+        "lago_optimization",
+        "lago_sensitivity",
+        "lago_budget",
+        "lago_check"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "description": "A short summary of the result in plain words."
+    }
   },
   "oneOf": [
     {
       "properties": {
-        "kind": {"const": "lago_optimization"},
+        "kind": {
+          "const": "lago_optimization"
+        },
         "inputs": {
           "type": "object",
           "properties": {
-            "outcome_name": {"type": "string"},
-            "outcome_type": {"enum": ["continuous", "binary"]},
-            "family": {"type": "string"},
-            "link": {"type": "string"},
-            "outcome_goal_intention": {"enum": ["maximize", "minimize"]},
-            "outcome_goal": {"type": ["number", "null"]},
-            "power_goal": {"type": ["number", "null"]},
-            "effective_outcome_goal": {"type": ["number", "null"]},
-            "intervention_components": {"type": "array", "items": {"type": "string"}},
-            "main_components": {"type": ["array", "null"], "items": {"type": "string"}},
-            "intervention_lower_bounds": {"$ref": "#/$defs/by_component"},
-            "intervention_upper_bounds": {"$ref": "#/$defs/by_component"},
+            "outcome_name": {
+              "type": "string"
+            },
+            "outcome_type": {
+              "enum": [
+                "continuous",
+                "binary"
+              ]
+            },
+            "family": {
+              "type": "string"
+            },
+            "link": {
+              "type": "string"
+            },
+            "outcome_goal_intention": {
+              "enum": [
+                "maximize",
+                "minimize"
+              ]
+            },
+            "outcome_goal": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "power_goal": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "effective_outcome_goal": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "intervention_components": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "main_components": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "intervention_lower_bounds": {
+              "$ref": "#/$defs/by_component"
+            },
+            "intervention_upper_bounds": {
+              "$ref": "#/$defs/by_component"
+            },
             "cost_coefficients": {
               "type": "object",
               "description": "The cost coefficients of each component, constant term first.",
-              "additionalProperties": {"type": "array", "items": {"type": "number"}}
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
             },
-            "include_center_effects": {"type": "boolean"},
-            "include_time_effects": {"type": "boolean"},
-            "include_interaction_terms": {"type": "boolean"},
-            "center_characteristics": {"type": "array", "items": {"type": "string"}},
-            "confidence_level": {"type": "number"},
-            "optimization_method": {"type": ["string", "null"]},
-            "n_rows": {"type": "integer"}
+            "include_center_effects": {
+              "type": "boolean"
+            },
+            "include_time_effects": {
+              "type": "boolean"
+            },
+            "include_interaction_terms": {
+              "type": "boolean"
+            },
+            "center_characteristics": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "confidence_level": {
+              "type": "number"
+            },
+            "optimization_method": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "n_rows": {
+              "type": "integer"
+            }
           }
         },
         "recommendation": {
           "type": "object",
-          "required": ["interventions", "cost", "estimated_outcome", "goal_reached"],
+          "required": [
+            "interventions",
+            "cost",
+            "estimated_outcome",
+            "goal_reached"
+          ],
           "properties": {
-            "interventions": {"$ref": "#/$defs/by_component"},
-            "cost": {"type": "number"},
-            "estimated_outcome": {"type": "number"},
-            "outcome_ci": {
-              "type": ["object", "null"],
-              "properties": {"lower": {"type": "number"}, "upper": {"type": "number"}}
+            "interventions": {
+              "$ref": "#/$defs/by_component"
             },
-            "goal": {"type": ["number", "null"]},
-            "goal_reached": {"type": "boolean"},
-            "shrinking_method_used": {"type": "boolean"}
+            "cost": {
+              "type": "number"
+            },
+            "estimated_outcome": {
+              "type": "number"
+            },
+            "outcome_ci": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "lower": {
+                  "type": "number"
+                },
+                "upper": {
+                  "type": "number"
+                }
+              }
+            },
+            "goal": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "goal_reached": {
+              "type": "boolean"
+            },
+            "shrinking_method_used": {
+              "type": "boolean"
+            }
           }
         },
         "confidence_set": {
           "type": "object",
           "properties": {
-            "computed": {"type": "boolean"},
-            "size_fraction": {"type": ["number", "null"], "description": "The share of the searched grid in the confidence set, from 0 to 1."},
-            "n_rows": {"type": "integer"},
+            "computed": {
+              "type": "boolean"
+            },
+            "size_fraction": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "The share of the searched grid in the confidence set, from 0 to 1."
+            },
+            "n_rows": {
+              "type": "integer"
+            },
             "rows": {
-              "type": ["array", "null"],
-              "items": {"type": "object", "description": "One grid point: its component values, CI_lower_bound, CI_upper_bound and cost."}
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "object",
+                "description": "One grid point: its component values, CI_lower_bound, CI_upper_bound and cost."
+              }
             }
           }
         },
@@ -75,73 +212,264 @@
           "type": "object",
           "properties": {
             "coefficients": {
-              "type": ["array", "null"],
+              "type": [
+                "array",
+                "null"
+              ],
               "items": {
                 "type": "object",
                 "properties": {
-                  "term": {"type": "string"},
-                  "estimate": {"type": ["number", "null"]},
-                  "std_error": {"type": ["number", "null"]}
+                  "term": {
+                    "type": "string"
+                  },
+                  "estimate": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "std_error": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
                 }
               }
             },
-            "standard_errors": {"type": ["string", "null"]}
+            "standard_errors": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         }
       },
-      "required": ["inputs", "recommendation", "confidence_set", "model"]
+      "required": [
+        "inputs",
+        "recommendation",
+        "confidence_set",
+        "model"
+      ]
     },
     {
       "properties": {
-        "kind": {"const": "lago_sensitivity"},
-        "parameter": {"type": "string"},
-        "components": {"type": "array", "items": {"type": "string"}},
+        "kind": {
+          "const": "lago_sensitivity"
+        },
+        "parameter": {
+          "type": "string"
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "runs": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
               "value": {},
-              "status": {"enum": ["ok", "error"]},
-              "interventions": {"$ref": "#/$defs/by_component"},
-              "cost": {"type": ["number", "null"]},
-              "estimated_outcome": {"type": ["number", "null"]},
-              "effective_outcome_goal": {"type": ["number", "null"]},
-              "shrinking_method_used": {"type": "boolean"},
-              "error_message": {"type": ["string", "null"]},
-              "error_code": {"type": ["string", "null"]}
+              "status": {
+                "enum": [
+                  "ok",
+                  "error"
+                ]
+              },
+              "interventions": {
+                "$ref": "#/$defs/by_component"
+              },
+              "cost": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "estimated_outcome": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "effective_outcome_goal": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "shrinking_method_used": {
+                "type": "boolean"
+              },
+              "error_message": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "error_code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
             }
           }
         }
       },
-      "required": ["parameter", "runs"]
+      "required": [
+        "parameter",
+        "runs"
+      ]
     },
     {
       "properties": {
-        "kind": {"const": "lago_budget"},
-        "budget": {"type": "number"},
-        "intention": {"enum": ["maximize", "minimize"]},
-        "feasible": {"type": "boolean"},
-        "binding": {"type": "boolean"},
+        "kind": {
+          "const": "lago_budget"
+        },
+        "budget": {
+          "type": "number"
+        },
+        "intention": {
+          "enum": [
+            "maximize",
+            "minimize"
+          ]
+        },
+        "feasible": {
+          "type": "boolean"
+        },
+        "binding": {
+          "type": "boolean"
+        },
         "recommendation": {
           "type": "object",
           "properties": {
-            "interventions": {"anyOf": [{"$ref": "#/$defs/by_component"}, {"type": "null"}]},
-            "cost": {"type": ["number", "null"]},
-            "estimated_outcome": {"type": ["number", "null"]}
+            "interventions": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/by_component"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "cost": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "estimated_outcome": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
           }
         },
-        "run_error": {"type": ["string", "null"]},
-        "frontier": {"type": ["array", "null"], "items": {"type": "object"}}
+        "run_error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "frontier": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object"
+          }
+        }
       },
-      "required": ["budget", "feasible", "binding", "recommendation"]
+      "required": [
+        "budget",
+        "feasible",
+        "binding",
+        "recommendation"
+      ]
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "lago_check"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "problem": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "code": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "argument": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "fix": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "message": {
+              "type": "string"
+            }
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "settings": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "The settings lago_optimization() would use, after it fills in its defaults."
+        }
+      },
+      "required": [
+        "ok",
+        "problem",
+        "warnings",
+        "notes",
+        "settings"
+      ]
     }
   ],
   "$defs": {
     "by_component": {
       "type": "object",
       "description": "One number per component, named by the component.",
-      "additionalProperties": {"type": ["number", "null"]}
+      "additionalProperties": {
+        "type": [
+          "number",
+          "null"
+        ]
+      }
     }
   }
 }
