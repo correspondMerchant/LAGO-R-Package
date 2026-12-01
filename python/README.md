@@ -153,6 +153,26 @@ With `parameter="cost_multiplier"`, each run multiplies every coefficient of
 `unit_costs`, multiplies the unit costs, which scales the cost built from them
 in the same way. The values must be above 0.
 
+### Check the settings first
+
+`lago.check_settings()` takes the arguments of `lago.optimize()` and checks
+them as R would, but stops before the search for the recommendation, so it is
+fast. It does not raise on a problem: the problem is in the result.
+
+```python
+chk = lago.check_settings(data=df, outcome_name="mpg", outcome_type="continuous",
+                          intervention_components=["gear", "qsec"],
+                          intervention_lower_bounds=[5, 14],
+                          intervention_upper_bounds=[3, 23],
+                          cost_list=[[0, 4], [4, 6]], outcome_goal=25)
+chk["ok"]                # False
+chk["problem"]["code"]   # "bounds_order"
+chk["problem"]["fix"]    # "Give each upper bound at or above its lower bound."
+```
+
+With `fit_model=False` it checks only the inputs and does not fit the outcome
+model.
+
 ### Budget
 
 ```python
@@ -305,6 +325,11 @@ runtime, exactly as for the wrapper. It is **not** an R-free install.
   values, number of distinct values, whether they are 0/1, and the range of
   each numeric column. An agent should call it first, to choose the components,
   their bounds, and any center characteristic value from the data.
+- **`check_settings`** takes the arguments of `optimize` and checks them,
+  without the slow search for the recommendation. It returns `ok`, the first
+  `problem` (with `code`, `argument`, `fix` and `message`), `warnings`, `notes`,
+  the `settings` `optimize` would use, and a `summary`. An agent should call it
+  before `optimize`, fix the problem it names, and call it again until `ok`.
 - **`optimize`** runs one LAGO optimization. It returns `rec_int`, `rec_int_cost`,
   `est_outcome_goal`, `shrinking_method_used`, `effective_outcome_goal` with a
   power goal, and,

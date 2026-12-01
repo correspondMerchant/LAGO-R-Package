@@ -2,6 +2,8 @@
 
 ## For programs and AI agents
 
+* New `lago_check_settings()` checks the arguments of `lago_optimization()` without the slow search for the recommendation, and by default fits the outcome model too. It returns whether the settings would run, the first problem with its `code`, `argument` and `fix`, the warnings and notes, and the settings `lago_optimization()` would use after it fills in its defaults. The Python wrapper has `lago.check_settings()`, and the MCP server has a `check_settings` tool, which its instructions now say to call before `optimize`.
+
 * Every refusal of the package is now an error of class `"lago_error"` that carries a `code`, the `argument` to change and a `fix`, one sentence on how to fix the problem, beside the same message as before. `lago_error_codes()` lists every code with a description, and the codes are stable. A program can read them with `tryCatch(..., lago_error = function(e) e$code)`. The runs of a `lago_sensitivity()` sweep that fail keep their codes in the `error_codes` attribute, and `lago_budget()` gives `run_error_code` next to `run_error`.
 
 * New `lago_as_list()` and `lago_to_json()` turn a result of `lago_optimization()`, `lago_sensitivity()` or `lago_budget()` into a plain list, or JSON text, with a fixed shape described by a JSON Schema in `inst/schema/lago-result.schema.json`. Numbers keep all their digits, so they read back as the same numbers.

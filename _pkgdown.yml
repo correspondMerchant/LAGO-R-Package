@@ -47,6 +47,7 @@ reference:
 - title: For programs and AI agents
   desc: Results as JSON with a fixed shape, a summary in plain words, and the codes of the errors.
   contents:
+  - lago_check_settings
   - lago_as_list
   - lago_error_codes
 - title: Methods
