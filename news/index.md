@@ -4,6 +4,19 @@
 
 ### For programs and AI agents
 
+- New
+  [`lago_check_settings()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_check_settings.md)
+  checks the arguments of
+  [`lago_optimization()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_optimization.md)
+  without the slow search for the recommendation, and by default fits
+  the outcome model too. It returns whether the settings would run, the
+  first problem with its `code`, `argument` and `fix`, the warnings and
+  notes, and the settings
+  [`lago_optimization()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_optimization.md)
+  would use after it fills in its defaults. The Python wrapper has
+  `lago.check_settings()`, and the MCP server has a `check_settings`
+  tool, which its instructions now say to call before `optimize`.
+
 - Every refusal of the package is now an error of class `"lago_error"`
   that carries a `code`, the `argument` to change and a `fix`, one
   sentence on how to fix the problem, beside the same message as before.

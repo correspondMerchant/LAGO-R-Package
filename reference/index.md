@@ -27,6 +27,8 @@ Generate a shareable report from an optimization result.
 Results as JSON with a fixed shape, a summary in plain words, and the
 codes of the errors.
 
+- [`lago_check_settings()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_check_settings.md)
+  : Check the settings of a LAGO optimization without running it
 - [`lago_as_list()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_as_list.md)
   [`lago_to_json()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_as_list.md)
   [`lago_summary_text()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_as_list.md)
