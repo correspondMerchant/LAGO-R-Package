@@ -1,5 +1,7 @@
 # LAGOtrials (development version)
 
+* A test no longer checks how long a call takes. CRAN runs the tests on slow machines and under valgrind, where such a check fails, so a new test makes sure no test times a call.
+
 ## For programs and AI agents
 
 * New `lago_check_settings()` checks the arguments of `lago_optimization()` without the slow search for the recommendation, and by default fits the outcome model too. It returns whether the settings would run, the first problem with its `code`, `argument` and `fix`, the warnings and notes, and the settings `lago_optimization()` would use after it fills in its defaults. The Python wrapper has `lago.check_settings()`, and the MCP server has a `check_settings` tool, which its instructions now say to call before `optimize`.
