@@ -69,7 +69,7 @@ An object of class \code{"lago_sensitivity"}, which is a \code{data.frame}
 with one row per element of \code{values} and columns:
 \describe{
 \item{value}{The swept value for that run.}
-\item{\if{html}{\out{<component>}}}{One numeric column per intervention component, named by
+\item{\emph{component}}{One numeric column per intervention component, named by
 the component, holding its recommended value for that run.}
 \item{rec_int_cost}{The cost of the recommended intervention.}
 \item{est_outcome_goal}{The estimated outcome at the recommendation.}

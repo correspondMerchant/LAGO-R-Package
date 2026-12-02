@@ -113,7 +113,7 @@
 #' with one row per element of `values` and columns:
 #' \describe{
 #'   \item{value}{The swept value for that run.}
-#'   \item{<component>}{One numeric column per intervention component, named by
+#'   \item{\emph{component}}{One numeric column per intervention component, named by
 #'   the component, holding its recommended value for that run.}
 #'   \item{rec_int_cost}{The cost of the recommended intervention.}
 #'   \item{est_outcome_goal}{The estimated outcome at the recommendation.}
