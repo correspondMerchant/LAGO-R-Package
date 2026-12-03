@@ -1,0 +1,119 @@
+---
+title: "Using LAGOtrials from a program or an AI agent"
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+This page is for programs, such as AI agents, that call LAGOtrials and read
+its results. A person can read it too: it says which functions to call, in
+which order, and how to read what they return.
+
+```{r setup}
+library(LAGOtrials)
+```
+
+## The workflow
+
+1. **Suggest a start.** `lago_suggest_settings()` reads the data and proposes
+   the outcome type, the intervention components, their bounds and grid
+   steps, and the range of goals the model can reach. It never guesses the
+   costs or the goal: those must come from the people who run the trial.
+2. **Check the settings.** `lago_check_settings()` takes the arguments of
+   `lago_optimization()` and checks them, and fits the outcome model, without
+   the slow search for the recommendation. It returns the first problem with
+   a code and a fix. Fix it and check again until `ok` is TRUE.
+3. **Optimize.** `lago_optimization()` gives the recommendation.
+   `lago_sensitivity()` shows how it moves when one input changes, and
+   `lago_budget()` finds the best outcome a budget buys.
+4. **Read the result** with `lago_to_json()` or `lago_as_list()`, which have
+   a fixed shape, and quote `lago_summary_text()` to a person.
+
+```{r}
+s <- lago_suggest_settings(mtcars, "mpg", intervention_components = c("gear", "qsec"))
+s
+```
+
+Add the costs and a goal inside the reachable range, then check:
+
+```{r}
+args <- c(
+  list(data = mtcars), s$arguments,
+  list(cost_list_of_vectors = list(c(0, 4), c(4, 6)), outcome_goal = 25)
+)
+chk <- do.call(lago_check_settings, args)
+chk$ok
+```
+
+```{r}
+res <- do.call(lago_optimization, c(args, quiet = TRUE))
+lago_summary_text(res)
+```
+
+## Reading errors
+
+Every refusal is an error of class `"lago_error"` with a `code`, the
+`argument` to change and a `fix`. Act on the code and the fix, not on the
+text of the message. `lago_error_codes()` lists every code.
+
+```{r}
+e <- tryCatch(
+  lago_optimization(
+    data = mtcars, outcome_name = "mpg", outcome_type = "continuous",
+    intervention_components = c("gear", "qsec"),
+    intervention_lower_bounds = c(5, 14), intervention_upper_bounds = c(3, 23),
+    cost_list_of_vectors = list(c(0, 4), c(4, 6)), outcome_goal = 25,
+    quiet = TRUE
+  ),
+  lago_error = function(e) e
+)
+e$code
+e$argument
+e$fix
+```
+
+The failed runs of a sweep keep their codes: `attr(sweep, "error_codes")` for
+`lago_sensitivity()`, and `run_error_code` for `lago_budget()`.
+
+## Reading results
+
+`lago_to_json()` writes a result with a fixed shape, described by the JSON
+Schema at
+`system.file("schema", "lago-result.schema.json", package = "LAGOtrials")`.
+Numbers keep all their digits. `kind` says which function made it.
+
+```{r}
+str(lago_as_list(res, confidence_set_rows = FALSE)$recommendation)
+```
+
+## Things to know
+
+* **Warnings are part of the answer.** They say when a component has no
+  clear effect, when a recommendation is outside the data, or when the inputs
+  were read in a way the caller may not expect. Report them with the numbers.
+* **The goal may be out of reach.** When `shrinking_method_used` is TRUE, or
+  `goal_reached` is false in the JSON, no intervention within the bounds is
+  estimated to reach the goal. The recommendation then falls short of it, and
+  there is no confidence set. Say so.
+* **Bounds are what the next stage can deliver.** Suggested bounds are the
+  range of the data. A bound outside the data asks the model to extrapolate.
+  Lower bounds must be 0 or more.
+* **A binary outcome is a probability.** On the logit link the estimate and
+  its interval are between 0 and 1.
+* **Interaction terms need their column.** With `include_interaction_terms`,
+  each term such as `"x1:x2"` must be a column of the data that holds the
+  product, and `main_components` lists the main components.
+* **Names are matched by name.** Named bounds, costs and center weights are
+  matched to the components and centers by name, so their order does not
+  matter.
+
+## From Python, and the MCP server
+
+The Python wrapper in `python/` has the same functions:
+`lago.suggest_settings()`, `lago.check_settings()`, `lago.optimize()`,
+`lago.sensitivity()` and `lago.budget()`. An error is a `lago.LagoError`
+with `code`, `argument` and `fix`. Its MCP server gives an agent the tools
+`describe_data`, `suggest_settings`, `check_settings`, `optimize`,
+`sensitivity` and `budget`, over stdio. See `python/README.md` in the
+repository for how to install and start it.

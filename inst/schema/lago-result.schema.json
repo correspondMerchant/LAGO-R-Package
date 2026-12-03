@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://correspondmerchant.github.io/LAGO-R-Package/schema/lago-result.schema.json",
   "title": "LAGOtrials result",
-  "description": "The JSON of lago_to_json() for a result of lago_optimization(), lago_sensitivity(), lago_budget() or lago_check_settings(). Numbers are not rounded. A missing value is null.",
+  "description": "The JSON of lago_to_json() for a result of lago_optimization(), lago_sensitivity(), lago_budget(), lago_check_settings() or lago_suggest_settings(). Numbers are not rounded. A missing value is null.",
   "type": "object",
   "required": [
     "schema_version",
@@ -18,7 +18,8 @@
         "lago_optimization",
         "lago_sensitivity",
         "lago_budget",
-        "lago_check"
+        "lago_check",
+        "lago_suggestion"
       ]
     },
     "summary": {
@@ -457,6 +458,58 @@
         "warnings",
         "notes",
         "settings"
+      ]
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "lago_suggestion"
+        },
+        "arguments": {
+          "type": "object",
+          "description": "Suggested arguments of lago_optimization(), without the costs and the goal."
+        },
+        "goal_range": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "observed_mean": {
+              "type": "number"
+            },
+            "lowest_reachable": {
+              "type": "number"
+            },
+            "highest_reachable": {
+              "type": "number"
+            }
+          }
+        },
+        "special_columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "needed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "arguments",
+        "goal_range",
+        "needed",
+        "notes"
       ]
     }
   ],

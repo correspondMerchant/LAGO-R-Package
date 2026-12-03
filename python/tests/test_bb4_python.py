@@ -328,7 +328,7 @@ def test_an_unknown_tool_gives_the_json_error_result():
     out, err = _call("nope", {})
     assert err
     assert out == {
-        "error": "ValueError: `nope` is not a tool of this server. Its tools are describe_data, check_settings, optimize, sensitivity, budget.",
+        "error": "ValueError: `nope` is not a tool of this server. Its tools are describe_data, suggest_settings, check_settings, optimize, sensitivity, budget.",
         "warnings": [],
     }
 

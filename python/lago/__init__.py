@@ -49,6 +49,7 @@ def __getattr__(name):
 __all__ = [
     "optimize",
     "check_settings",
+    "suggest_settings",
     "sensitivity",
     "budget",
     "get_confidence_set",
@@ -59,6 +60,33 @@ __all__ = [
 ]
 
 __version__ = "0.1.0"
+
+
+@_bridge.in_r_context
+def suggest_settings(data, outcome_name, outcome_type=None, intervention_components=None):
+    """Suggest starting settings for a LAGO optimization, read from the data.
+
+    Calls R's ``lago_suggest_settings()``. Returns a dict with ``arguments``
+    (suggested arguments of :func:`optimize`: the outcome type, the
+    components, their bounds and grid steps, without the costs and the goal),
+    ``goal_range`` (the observed mean and the lowest and highest outcome the
+    fitted model reaches within the bounds, or None), ``special_columns``,
+    ``needed`` (what is still needed before a run), ``notes`` and
+    ``summary``. The bounds are the range of the data, so set them to what the
+    next stage can deliver.
+    """
+    import json
+
+    call_kwargs = dict(data=data, outcome_name=outcome_name)
+    if outcome_type is not None:
+        call_kwargs["outcome_type"] = outcome_type
+    if intervention_components is not None:
+        call_kwargs["intervention_components"] = intervention_components
+    result = _bridge.call_lago("lago_suggest_settings", call_kwargs)
+    out = json.loads(str(_bridge._get_rfunc("lago_to_json")(result)[0]))
+    for name in ("schema_version", "kind"):
+        out.pop(name, None)
+    return out
 
 
 @_bridge.in_r_context
