@@ -2,47 +2,39 @@
 
 ## Submission
 
-This is an update of LAGOtrials 1.1.1, which was published on CRAN on
-2026-11-04.
+This is an update of LAGOtrials 1.2.0.
 
-It fixes the remaining test failure in the MKL additional check
-(https://www.stats.ox.ac.uk/pub/bdr/Rblas/MKL/LAGOtrials.out). One test
-compared a sweep with a direct run at a tolerance of 1e-8, and under MKL the
-two costs differ by about 2.6e-8 relative. To find every comparison of this
-kind at once, we reran the test suite with a relative noise of 1e-8 on the
-fitted coefficients, about the size of a BLAS difference. That found 23
-comparisons of two separate fits or runs, which now use a tolerance of 1e-5.
+It fixes the test failure in the valgrind check that CRAN asked us to correct
+before 2027-01-11. One test in `tests/testthat/test-hunt-fixes.R` checked that
+a call finished in under 30 seconds, and under valgrind it took 233 seconds.
+That check is removed: the test still checks the result, and a search that
+never ends would still hang it. No test checks an elapsed time now, and a new
+test makes sure none does.
 
-It also fixes a bug in the numerical optimizer that showed on Ubuntu 26.04
-with OpenBLAS 0.3.32, where the solver returned points outside the
-intervention bounds, and it adds `lago_app()`, a Shiny app that runs on the
-loopback interface only. The changes are listed in NEWS.md.
+It also fixes many bugs found since 1.2.0, and adds functions for programs
+such as AI agents: `lago_check_settings()`, `lago_as_list()`,
+`lago_to_json()`, `lago_summary_text()` and `lago_error_codes()`. `jsonlite`
+moves from Suggests to Imports. The changes are listed in NEWS.md.
 
 ## Test environments
 
-* Local: R 4.5.3 on x86_64 Linux (Amazon Linux 2023).
-* GitHub Actions: macOS (release), Windows (release), and Linux
-  (devel, release, oldrel-1) via the standard `r-lib/actions` R-CMD-check
-  workflow, on both the Ubuntu 24.04 and the Ubuntu 26.04 runners. All pass.
-* R-hub containers, run locally with docker: `mkl` (Fedora 44, R-devel,
-  Intel MKL 2025.3) and `atlas` (Fedora, R-devel, ATLAS). Both give
-  `Status: OK`.
-* win-builder: R-devel (2026-11-07 r90850) and R-release (4.6.2). Both give
-  1 NOTE, explained below.
+* Local: R 4.5.3 on x86_64 Linux (Amazon Linux 2023), `R CMD check --as-cran`.
+* Local: Ubuntu 26.04 with OpenBLAS, the test suite.
+* GitHub Actions: macOS (release), Windows (release), and Linux (devel,
+  release, oldrel-1) via the standard `r-lib/actions` R-CMD-check workflow.
+  All pass.
+* win-builder: R-devel (2026-11-17 r90926) and R-release (4.6.2). Both give
+  1 NOTE, a possibly misspelled word in DESCRIPTION ("quasibinomial"), which
+  is now reworded with dictionary words.
 
 ## R CMD check results
 
 There were no ERRORs or WARNINGs.
 
-win-builder (R-devel and R-release) gives 1 NOTE:
+The local check (`R CMD check --as-cran`) gives NOTEs from the local
+environment only:
 
-* CRAN incoming feasibility: "Days since last update: 6". This update is
-  sent early because it fixes the MKL additional check failure that CRAN
-  asked us to fix by 2026-11-21, see above.
-
-The local check (`R CMD check --as-cran`) gives 3 NOTEs, all from the local
-environment:
-
+* CRAN incoming feasibility.
 * Future file timestamps: "unable to verify current time", because the time
   server is unreachable from the local network.
 * HTML version of manual: "Skipping checking math rendering: package 'V8'

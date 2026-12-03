@@ -1,4 +1,14 @@
-# LAGOtrials (development version)
+# LAGOtrials 1.3.0
+
+This release fixes the bugs that five package-wide bug bashes found, and adds tools for programs such as AI agents. The main changes:
+
+* Many results were wrong or depended on the units, the row order or the platform in edge cases: the shrinking method with interaction terms, the numerical optimizer with a wide range or a tiny goal, the variance of components far from 0, clustered variances, named inputs read by position, and center weights matched to the wrong centers. Results that used these paths should be recomputed. The bullets below name each case.
+* Many inputs that were silently accepted are now refused with a clear message, and every refusal carries an error code, the argument to change and a fix.
+* Printed numbers, the report and its hovers now round in the same way, and a met goal never looks missed.
+* `lago_app()`, `visualize_cost()`, `lago_report()`, `lago_sensitivity()` and `lago_budget()` have many fixes, listed below.
+* New for programs and AI agents: `lago_check_settings()`, `lago_as_list()`, `lago_to_json()`, `lago_summary_text()` and `lago_error_codes()`, with matching tools in the Python wrapper and its MCP server.
+
+* A test no longer checks how long a call takes. CRAN runs the tests on slow machines and under valgrind, where such a check fails, so a new test makes sure no test times a call.
 
 ## For programs and AI agents
 
