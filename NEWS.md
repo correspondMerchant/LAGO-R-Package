@@ -1,3 +1,7 @@
+# LAGOtrials (development version)
+
+* No changes yet.
+
 # LAGOtrials 1.3.0
 
 This release fixes the bugs that five package-wide bug bashes found, and adds tools for programs such as AI agents. The main changes:
