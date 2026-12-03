@@ -1,12 +1,12 @@
 Package: LAGOtrials
-Version: 1.3.0
+Version: 1.3.0.9000
 Depends: R (>= 4.0.0)
 Imports: rje, NlcOptim, cli, bslib (>= 0.7.0), shiny (>= 1.8.1),
         htmltools, ggplot2, shinyjs, Rcpp, later, jsonlite
 LinkingTo: Rcpp
 Suggests: testthat (>= 3.0.0), tibble, knitr, rmarkdown, spelling
 License: GPL-3
-MD5sum: cb728ddd86f3d26ce167f26775d3dbb6
-Built: R 4.6.0; wasm32-unknown-emscripten; 2026-12-03 17:22:57 UTC;
+MD5sum: 69db44f5988f2f5b5da7fffb1e2b1136
+Built: R 4.6.0; wasm32-unknown-emscripten; 2026-12-03 20:11:37 UTC;
         unix
-File: LAGOtrials_1.3.0.tgz
+File: LAGOtrials_1.3.0.9000.tgz
