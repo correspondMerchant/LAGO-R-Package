@@ -114,7 +114,7 @@ one row per element of `values` and columns:
 
   The swept value for that run.
 
-- :
+- *component*:
 
   One numeric column per intervention component, named by the component,
   holding its recommended value for that run.
@@ -205,8 +205,8 @@ sens
 #> 
 #> Varied outcome_goal across 3 runs; 0 failed.
 #>   value gear     qsec rec_int_cost est_outcome_goal status
-#> 1    30   10 6.522269       83.134               30     ok
-#> 2    35   10 9.239845       99.439               35     ok
+#> 1    30   10 6.522266       83.134               30     ok
+#> 2    35   10 9.239851       99.439               35     ok
 #> 3    40   10 11.95743       115.74               40     ok
 #> rec_int_cost is 83.134 at outcome_goal = 30 and 115.74 at outcome_goal = 40.
 plot(sens)
@@ -244,8 +244,8 @@ cost_sens
 #> 
 #> Varied cost_multiplier across 3 runs; 0 failed.
 #>   value gear     qsec rec_int_cost est_outcome_goal status
-#> 1   0.8   10 6.522267       66.507               30     ok
-#> 2     1   10 6.522269       83.134               30     ok
+#> 1   0.8   10 6.522268       66.507               30     ok
+#> 2     1   10 6.522266       83.134               30     ok
 #> 3   1.2   10 6.522269        99.76               30     ok
 #> rec_int_cost is 66.507 at cost_multiplier = 0.8 and 99.76 at cost_multiplier =
 #> 1.2.
