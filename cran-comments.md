@@ -23,6 +23,9 @@ moves from Suggests to Imports. The changes are listed in NEWS.md.
 * GitHub Actions: macOS (release), Windows (release), and Linux (devel,
   release, oldrel-1) via the standard `r-lib/actions` R-CMD-check workflow.
   All pass.
+* win-builder: R-devel (2026-11-17 r90926) and R-release (4.6.2). Both give
+  1 NOTE, a possibly misspelled word in DESCRIPTION ("quasibinomial"), which
+  is now reworded with dictionary words.
 
 ## R CMD check results
 
