@@ -148,10 +148,10 @@ lago_to_json(res, confidence_set_rows = FALSE, pretty = TRUE)
 #>   "recommendation": {
 #>     "interventions": {
 #>       "gear": 5,
-#>       "qsec": 17.042222719289793
+#>       "qsec": 17.042222719243028
 #>     },
-#>     "cost": 126.25333631573875,
-#>     "estimated_outcome": 24.999999983427127,
+#>     "cost": 126.25333631545817,
+#>     "estimated_outcome": 24.999999983341088,
 #>     "outcome_ci": {
 #>       "lower": 21.890999999999998,
 #>       "upper": 28.109000000000002

@@ -1,9 +1,11 @@
 <urlset xmlns = 'http://www.sitemaps.org/schemas/sitemap/0.9'>
 <url><loc>https://correspondmerchant.github.io/LAGO-R-Package/404.html</loc></url>
+<url><loc>https://correspondmerchant.github.io/LAGO-R-Package/AGENTS.html</loc></url>
 <url><loc>https://correspondmerchant.github.io/LAGO-R-Package/CODE_OF_CONDUCT.html</loc></url>
 <url><loc>https://correspondmerchant.github.io/LAGO-R-Package/CONTRIBUTING.html</loc></url>
 <url><loc>https://correspondmerchant.github.io/LAGO-R-Package/LICENSE.html</loc></url>
 <url><loc>https://correspondmerchant.github.io/LAGO-R-Package/PULL_REQUEST_TEMPLATE.html</loc></url>
+<url><loc>https://correspondmerchant.github.io/LAGO-R-Package/articles/ai-agents.html</loc></url>
 <url><loc>https://correspondmerchant.github.io/LAGO-R-Package/articles/index.html</loc></url>
 <url><loc>https://correspondmerchant.github.io/LAGO-R-Package/articles/lago-optimization.html</loc></url>
 <url><loc>https://correspondmerchant.github.io/LAGO-R-Package/authors.html</loc></url>
@@ -26,6 +28,7 @@
 <url><loc>https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_optimization.html</loc></url>
 <url><loc>https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_report.html</loc></url>
 <url><loc>https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_sensitivity.html</loc></url>
+<url><loc>https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_suggest_settings.html</loc></url>
 <url><loc>https://correspondmerchant.github.io/LAGO-R-Package/reference/main_pulesa_data.html</loc></url>
 <url><loc>https://correspondmerchant.github.io/LAGO-R-Package/reference/new_pulesa_data.html</loc></url>
 <url><loc>https://correspondmerchant.github.io/LAGO-R-Package/reference/plot.lago.html</loc></url>
