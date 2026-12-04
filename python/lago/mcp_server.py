@@ -13,6 +13,7 @@ an R-free install. See ``python/README.md``.
 Tools exposed
 -------------
 ``describe_data`` -> the columns of a dataset, to choose the arguments from
+``suggest_settings`` -> :func:`lago.suggest_settings` (starting arguments from the data)
 ``check_settings`` -> :func:`lago.check_settings` (check the optimize arguments, fast)
 ``optimize``      -> :func:`lago.optimize`   (a single LAGO optimization)
 ``sensitivity``   -> :func:`lago.sensitivity` (sweep one input, report the move)
@@ -83,9 +84,11 @@ cheapest intervention package for the next stage that is expected to reach an
 outcome goal or a power goal.
 
 How to use them well:
-1. Call describe_data first. Choose the outcome, the components and their
-   bounds, and any center characteristic value, from the columns and ranges it
-   reports. A characteristic value outside the data is an extrapolation.
+1. Call describe_data first, then suggest_settings for starting arguments:
+   bounds from the data, grid steps, and the range of goals the model can
+   reach. Choose the outcome, the components and their bounds, and any center
+   characteristic value, from what they report. A value outside the data is
+   an extrapolation. Ask the user for the costs and the goal.
 2. Call check_settings with the arguments you plan to give optimize. It is
    fast, and returns the first problem with a `code` and a `fix`. Fix it and
    check again until `ok` is true.
@@ -753,6 +756,42 @@ def optimize(
 
 
 # --------------------------------------------------------------------------
+# Tool: suggest_settings
+# --------------------------------------------------------------------------
+def suggest_settings(
+    outcome_name: str,
+    data_csv: str | None = None,
+    data_records: list[dict] | None = None,
+    outcome_type: str | None = None,
+    intervention_components: list[str] | None = None,
+) -> dict:
+    """Suggest starting arguments for `optimize`, read from the data.
+
+    Provide EXACTLY ONE of `data_csv` or `data_records`, and the outcome
+    column. `outcome_type` ("binary" or "continuous") and
+    `intervention_components` are read from the data when left out. Returns
+    `arguments` (the outcome type, the components, their bounds from the data
+    and their grid steps), `goal_range` (`observed_mean`, `lowest_reachable`
+    and `highest_reachable`: pick a goal inside that range, or null when the
+    model does not fit), `special_columns`, `needed` (what you still need,
+    always the costs and the goal, from the user), `notes` and `summary`. The
+    bounds are the range of the data: ask the user what the next stage can
+    deliver. Then call check_settings with the full arguments. {refusal}
+    """
+    try:
+        data = _resolve_data(data_csv, data_records)
+        return lago.suggest_settings(
+            data=data, outcome_name=outcome_name, outcome_type=outcome_type,
+            intervention_components=intervention_components,
+        )
+    except Exception as exc:  # noqa: BLE001 - surface a clean message, not a crash
+        return _error(exc)
+
+
+suggest_settings.__doc__ = suggest_settings.__doc__.format(refusal=REFUSAL_DOC)
+
+
+# --------------------------------------------------------------------------
 # Tool: check_settings
 # --------------------------------------------------------------------------
 @_with_model_doc
@@ -1071,7 +1110,7 @@ def _worker_main(conn, parent_pid=None):
         import threading
 
         threading.Thread(target=_watch_parent, args=(parent_pid,), daemon=True).start()
-    tools = {fn.__name__: fn for fn in (describe_data, check_settings, optimize, sensitivity, budget)}
+    tools = {fn.__name__: fn for fn in (describe_data, suggest_settings, check_settings, optimize, sensitivity, budget)}
     while True:
         try:
             name, kwargs = conn.recv()
@@ -1235,7 +1274,7 @@ def _validation_message(exc, tool_name):
     return f"the arguments do not fit {tool_name}. " + " ".join(problems)
 
 
-for _fn in (describe_data, check_settings, optimize, sensitivity, budget):
+for _fn in (describe_data, suggest_settings, check_settings, optimize, sensitivity, budget):
     mcp.strict_tool(_fn, _run_in_worker(_fn))
 
 

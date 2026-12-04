@@ -1,6 +1,8 @@
 # LAGOtrials (development version)
 
-* No changes yet.
+* New `lago_suggest_settings()` reads the data and suggests starting arguments for `lago_optimization()`: the outcome type, the intervention components, their bounds from the range of the data, their grid steps, and the range of goals the fitted model can reach within those bounds. It says what is still needed, the costs and the goal. The Python wrapper has `lago.suggest_settings()`, and the MCP server has a `suggest_settings` tool, which its instructions say to call after `describe_data`.
+
+* A new article, "Using LAGOtrials from a program or an AI agent", shows the order to call the functions in and how to read their errors and results. The site's `llms.txt` includes it. An `AGENTS.md` in the repository gives the rules for coding agents that change the package.
 
 # LAGOtrials 1.3.0
 

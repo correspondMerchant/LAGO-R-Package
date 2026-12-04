@@ -22,3 +22,5 @@
 ^tests/testthat/_problems$
 ^tests/testthat/testthat-problems\.rds$
 ^\.claude$
+^vignettes/articles$
+^AGENTS\.md$
