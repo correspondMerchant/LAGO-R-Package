@@ -6,7 +6,7 @@ Imports: rje, NlcOptim, cli, bslib (>= 0.7.0), shiny (>= 1.8.1),
 LinkingTo: Rcpp
 Suggests: testthat (>= 3.0.0), tibble, knitr, rmarkdown, spelling
 License: GPL-3
-MD5sum: 69db44f5988f2f5b5da7fffb1e2b1136
-Built: R 4.6.0; wasm32-unknown-emscripten; 2026-12-03 20:11:37 UTC;
+MD5sum: 14abfca1b7f058f0a14209511bc7aa0a
+Built: R 4.6.0; wasm32-unknown-emscripten; 2026-12-04 21:47:59 UTC;
         unix
 File: LAGOtrials_1.3.0.9000.tgz
