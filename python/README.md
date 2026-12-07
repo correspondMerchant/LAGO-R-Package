@@ -489,6 +489,15 @@ R/rpy2/LAGOtrials cannot be reached the suite skips itself. `visualize_cost()` i
 auto-tested because it launches a blocking browser app; only its R-call
 construction is checked. Test it interactively by hand.
 
+`tests/test_agent_tasks.py` holds the agent tasks: realistic jobs an AI agent
+does with the MCP server, such as finding the cheapest plan for a goal, fixing
+a mistake from the `code` and `fix` of an error, and saying when a goal is out
+of reach. Each task calls the tools in the order the server's instructions
+give, through the same `call_tool` boundary an MCP client uses, and checks the
+answer against an oracle computed apart from the package. No language model is
+called, so the tasks are deterministic and free, and they run with the rest of
+the suite.
+
 ### Environment note (conda R)
 
 rpy2 loads R's shared library at import. With a conda R you must point rpy2 at

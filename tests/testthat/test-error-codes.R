@@ -9,7 +9,15 @@ lago_codes_used <- function() {
   hits <- regmatches(text, gregexpr(
     "(lago_abort|lago_error)\\(\\s*\"[a-z0-9_]+\"|\\bcode = \"[a-z0-9_]+\"", text
   ))
-  unique(sub(".*\"([a-z0-9_]+)\"", "\\1", unlist(hits)))
+  # the refusals of the Python wrapper, _Refusal("x", ...) or "x" if ... else "y"
+  py <- list.files(testthat::test_path("..", "..", "python", "lago"), pattern = "[.]py$", full.names = TRUE)
+  py_text <- paste(unlist(lapply(py, readLines, warn = FALSE)), collapse = "\n")
+  py_hits <- c(
+    regmatches(py_text, gregexpr("_Refusal\\(\\s*\"[a-z0-9_]+\"", py_text))[[1]],
+    regmatches(py_text, gregexpr("\"[a-z0-9_]+\" if neither else \"[a-z0-9_]+\"", py_text))[[1]]
+  )
+  py_codes <- unlist(regmatches(unlist(py_hits), gregexpr("\"[a-z0-9_]+\"", unlist(py_hits))))
+  unique(c(sub(".*\"([a-z0-9_]+)\"", "\\1", unlist(hits)), gsub("\"", "", py_codes)))
 }
 
 test_that("every code in the catalog is listed once and has a description", {

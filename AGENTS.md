@@ -46,6 +46,11 @@ the code. To use the package from an agent, read the article
   in the last digits.
 * **Results:** a new result field also goes into `lago_as_list()` and the
   JSON Schema in `inst/schema/lago-result.schema.json`.
+* **MCP server:** a refusal of the server itself raises `_Refusal(code, ...)`
+  with a code listed in `R/errors_python.R`, so every error an agent gets has
+  a code and a fix. `python/tests/test_agent_tasks.py` runs realistic agent
+  tasks against the server; a change that breaks one makes the server harder
+  for an agent to use.
 * **Apps:** `lago_app()` and `visualize_cost()` listen on 127.0.0.1 only. In
   tests, never start an app: mock `shiny::runApp` and use
   `shiny::testServer()`.

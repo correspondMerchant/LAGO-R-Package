@@ -140,19 +140,26 @@ class _StrictFastMCP(FastMCP):
             # JSON error result of every other error here
             known = [t.name for t in await super().list_tools()]
             if name not in known:
-                return _error_result(_error(ValueError(
-                    f"`{name}` is not a tool of this server. Its tools are {', '.join(known)}."
+                return _error_result(_error(_Refusal(
+                    "unknown_tool",
+                    f"`{name}` is not a tool of this server. Its tools are {', '.join(known)}.",
+                    None, "Call one of the tools the server lists.",
                 )))
         else:
             from pydantic import ValidationError
 
             refused = _refuse_booleans(arguments or {})
             if refused:
-                return _error_result(_error(ValueError(refused)))
+                return _error_result(_error(_Refusal(
+                    "argument_invalid", refused[1], refused[0], "Send a label, a number or a weight, not true or false.",
+                )))
             try:
                 model.model_validate(_parse_json_strings(model, arguments or {}))
             except ValidationError as exc:
-                return _error_result(_error(ValueError(_validation_message(exc, name))))
+                return _error_result(_error(_Refusal(
+                    "argument_invalid", _validation_message(exc, name), _first_location(exc),
+                    "Send only the arguments the tool lists, with the types its schema gives.",
+                )))
         # the goals sent as null, which a NaN or an Infinity becomes, so an
         # error about missing goals can say so
         token = _null_goals.set([g for g in ("outcome_goal", "power_goal") if g in (arguments or {}) and arguments[g] is None])
@@ -172,10 +179,10 @@ _LABEL_ARGUMENTS = ("center_effects_optimization_values", "time_effect_optimizat
 
 
 def _refuse_booleans(arguments):
-    """The error message for a center, a period or a weight sent as true or false, else None."""
+    """The argument and the error message for a center, a period or a weight sent as true or false, else None."""
     for name in _LABEL_ARGUMENTS:
         if isinstance(arguments.get(name), bool):
-            return (
+            return name, (
                 f"`{name}` must be a label or a number, not {json.dumps(arguments[name])}. "
                 "Give the center or the period as it is written in its column."
             )
@@ -184,7 +191,7 @@ def _refuse_booleans(arguments):
     given = weights.values() if isinstance(weights, dict) else weights if isinstance(weights, list) else []
     flag = next((w for w in given if isinstance(w, bool)), None)
     if flag is not None:
-        return (
+        return "center_weights_for_outcome_goal", (
             f"`center_weights_for_outcome_goal` must hold numbers, not {json.dumps(flag)}. "
             "Give one weight per center, such as 0.25."
         )
@@ -281,25 +288,36 @@ def _resolve_data(data_csv, data_records):
         if val is not None
     ]
     if not given:
-        raise ValueError(
+        raise _Refusal(
+            "data_null",
             "provide exactly one of `data_csv` (a path to a CSV file) or "
-            "`data_records` (a list of row dicts); neither was given."
+            "`data_records` (a list of row dicts); neither was given.",
+            "data_records", "Give data_records, a list of row dicts, or data_csv, a path to a CSV file.",
         )
     if len(given) == 2:
-        raise ValueError(
+        raise _Refusal(
+            "data_given_twice",
             "provide exactly one of `data_csv` or `data_records`, not both; "
-            "both were given."
+            "both were given.",
+            "data_csv", "Drop one of data_csv and data_records.",
         )
     if data_csv is not None:
         return pd.read_csv(data_csv)
     if not isinstance(data_records, list) or not data_records:
-        raise ValueError("`data_records` must be a non-empty list of row dicts.")
+        raise _Refusal(
+            "data_empty", "`data_records` must be a non-empty list of row dicts.",
+            "data_records", "Give data_records as a list with one dict per row.",
+        )
     return pd.DataFrame.from_records(data_records)
 
 
 def _column(df, name, role):
     if name not in df.columns:
-        raise ValueError(f"the {role} column {name!r} is not a column of the data.")
+        raise _Refusal(
+            "column_not_found", f"the {role} column {name!r} is not a column of the data.",
+            f"{role}_column" if role in ("group", "center", "period", "successes", "proportion", "total", "weights") else None,
+            "Name a column of the data, as describe_data lists them.",
+        )
     return df[name]
 
 
@@ -314,21 +332,36 @@ def _arm(arm, name, treatment_value):
     import pandas as pd
 
     if treatment_value is None:
-        raise ValueError("`group_column` needs `treatment_value`, the value that marks treated rows.")
+        raise _Refusal(
+            "treatment_value_missing", "`group_column` needs `treatment_value`, the value that marks treated rows.",
+            "treatment_value", "Give treatment_value, the value of the group column that marks treated rows.",
+        )
     missing = int(arm.isna().sum())
     if missing:
-        raise ValueError(f"the group column {name!r} has {missing} rows with no value. Give every row an arm, or leave those rows out.")
+        raise _Refusal(
+            "group_values_invalid",
+            f"the group column {name!r} has {missing} rows with no value. Give every row an arm, or leave those rows out.",
+            "group_column", "Give every row an arm, or leave the rows with no arm out of the data.",
+        )
     if pd.api.types.is_bool_dtype(arm):
         # JSON true arrives as 1.0 through the schema, and a CSV gives TRUE
         text = str(treatment_value).strip().lower()
         if text not in ("true", "false", "1", "0", "1.0", "0.0"):
-            raise ValueError(f"`treatment_value` {treatment_value!r} is not true or false, while the group column {name!r} holds true and false.")
+            raise _Refusal(
+                "group_values_invalid",
+                f"`treatment_value` {treatment_value!r} is not true or false, while the group column {name!r} holds true and false.",
+                "treatment_value", "Set treatment_value to true or false.",
+            )
         treated = arm == (text in ("true", "1", "1.0"))
     elif pd.api.types.is_numeric_dtype(arm):
         try:
             treated = arm.astype(float) == float(treatment_value)
         except (TypeError, ValueError):
-            raise ValueError(f"`treatment_value` {treatment_value!r} is not a number, while the group column {name!r} holds numbers.") from None
+            raise _Refusal(
+                "group_values_invalid",
+                f"`treatment_value` {treatment_value!r} is not a number, while the group column {name!r} holds numbers.",
+                "treatment_value", "Set treatment_value to the number that marks treated rows.",
+            ) from None
     else:
         wanted = {str(treatment_value)}
         if isinstance(treatment_value, float) and treatment_value.is_integer():
@@ -336,9 +369,17 @@ def _arm(arm, name, treatment_value):
         treated = arm.astype(str).isin(wanted)
     values = sorted({str(v) for v in arm.unique()})
     if not treated.any():
-        raise ValueError(f"`treatment_value` {treatment_value!r} is not a value of the group column {name!r}, whose values are {', '.join(values[:10])}.")
+        raise _Refusal(
+            "group_values_invalid",
+            f"`treatment_value` {treatment_value!r} is not a value of the group column {name!r}, whose values are {', '.join(values[:10])}.",
+            "treatment_value", "Set treatment_value to one of the values of the group column.",
+        )
     if treated.all():
-        raise ValueError(f"every row of the group column {name!r} has the treatment value, so there is no control arm.")
+        raise _Refusal(
+            "group_arm_empty",
+            f"every row of the group column {name!r} has the treatment value, so there is no control arm.",
+            "treatment_value", "Check treatment_value, or add the control rows to the data.",
+        )
     return pd.Series(np.where(treated, "treatment", "control"), index=arm.index)
 
 
@@ -371,15 +412,20 @@ def _prepare_data(df, p):
             df[term] = product
     center_level_columns = [n for n in ("successes_column", "proportion_column", "total_column") if p.get(n)]
     if center_level_columns and p.get("input_data_structure") != "center_level":
-        raise ValueError(
+        raise _Refusal(
+            "center_level_columns_without_structure",
             f"{', '.join('`' + n + '`' for n in center_level_columns)} describe center level data. "
-            'Also give `input_data_structure="center_level"`.'
+            'Also give `input_data_structure="center_level"`.',
+            "input_data_structure", 'Set input_data_structure to "center_level".',
         )
     if p.get("input_data_structure") == "center_level":
         total = p.get("total_column")
         if p.get("successes_column"):
             if not total:
-                raise ValueError("`successes_column` needs `total_column`, the number of patients of each row.")
+                raise _Refusal(
+                    "total_column_missing", "`successes_column` needs `total_column`, the number of patients of each row.",
+                    "total_column", "Give total_column, the column with the number of patients of each row.",
+                )
             df["proportion"] = _column(df, p["successes_column"], "successes") / _column(df, total, "total")
         else:
             # without either column, the outcome named is the proportion
@@ -401,14 +447,24 @@ def _model_kwargs(p, df):
     import numpy as np
 
     if (p.get("cost_list_of_vectors") is None) == (p.get("unit_costs") is None):
-        raise ValueError("give exactly one of `cost_list_of_vectors` or `unit_costs`.")
+        neither = p.get("cost_list_of_vectors") is None
+        raise _Refusal(
+            "costs_missing" if neither else "costs_given_twice",
+            "give exactly one of `cost_list_of_vectors` or `unit_costs`.",
+            "cost_list_of_vectors",
+            "Ask the user for the costs, and give them as cost_list_of_vectors or unit_costs." if neither
+            else "Drop one of cost_list_of_vectors and unit_costs.",
+        )
     # a JSON NaN or Infinity would otherwise reach R as an unclear error
     for name in ("intervention_lower_bounds", "intervention_upper_bounds", "unit_costs", "cost_list_of_vectors",
                  "outcome_goal", "power_goal", "budget"):
         value = p.get(name)
         flat = [x for v in value for x in (v if isinstance(v, (list, tuple)) else [v])] if isinstance(value, (list, tuple)) else [value]
         if any(isinstance(x, float) and not math.isfinite(x) for x in flat if x is not None):
-            raise ValueError(f"`{name}` must hold finite numbers, with no NaN or Infinity.")
+            raise _Refusal(
+                "value_not_finite", f"`{name}` must hold finite numbers, with no NaN or Infinity.",
+                name, f"Give {name} as finite numbers.",
+            )
     names = [
         "outcome_goal_intention", "input_data_structure", "power_goal", "num_centers_in_next_stage",
         "patients_per_center_in_next_stage", "power_goal_approach", "icc", "power_goal_cluster_id",
@@ -435,7 +491,10 @@ def _model_kwargs(p, df):
         # true and false are not weights, though float() reads them as 1 and 0
         bad = [v for v, m in zip(column, missing) if not m and (isinstance(v, (bool, np.bool_)) or not _is_number(v))]
         if bad:
-            raise ValueError(f"the weights column {name!r} must hold numbers, and it holds {bad[0]!r}.")
+            raise _Refusal(
+                "not_numeric", f"the weights column {name!r} must hold numbers, and it holds {bad[0]!r}.",
+                "weights_column", "Use a weights column that holds numbers, with an empty cell for a missing weight.",
+            )
         # None reaches R as NA, where NaN would stay NaN
         extra["weights"] = [None if m else float(v) for v, m in zip(column, missing)]
     return extra
@@ -450,6 +509,20 @@ def _is_number(v):
     return True
 
 
+class _Refusal(ValueError):
+    """A refusal of the server itself, before R runs, with the fields of a LAGO error.
+
+    Its code is one of ``lago_error_codes()`` in R, so an agent reads every
+    refusal the same way.
+    """
+
+    def __init__(self, code, message, argument=None, fix=None):
+        super().__init__(message)
+        self.code = code
+        self.argument = argument
+        self.fix = fix
+
+
 def _error(exc: Exception, warned=None) -> dict:
     """A clean one-line error payload (never a raw rpy2 traceback dump)."""
     lines = [ln.strip() for ln in str(exc).strip().splitlines() if ln.strip()]
@@ -461,13 +534,13 @@ def _error(exc: Exception, warned=None) -> dict:
     message = " ".join(lines) if lines else str(exc)
     # a LagoError is named RRuntimeError here, as before it had codes, so the
     # text of an error stays the same and the code is in its own fields
-    name = "RRuntimeError" if type(exc).__name__ == "LagoError" else type(exc).__name__
+    name = {"LagoError": "RRuntimeError", "_Refusal": "ValueError"}.get(type(exc).__name__, type(exc).__name__)
     # every result has a warnings list, an error before R is reached too
     out = {"error": "{}: {}".format(name, message), "warnings": list(warned or [])}
     # a refusal of the R package also says what is wrong, which argument to
     # change and how, so an agent can act without reading the message
     for field in ("code", "argument", "fix"):
-        value = getattr(exc, field, None) if type(exc).__name__ == "LagoError" else None
+        value = getattr(exc, field, None) if type(exc).__name__ in ("LagoError", "_Refusal") else None
         if value is not None:
             out[field] = value
     return out
@@ -1255,6 +1328,12 @@ def _run_in_worker(fn):
         return out
 
     return tool
+
+
+def _first_location(exc):
+    """The argument named by the first problem of a pydantic ValidationError, or None."""
+    errors = exc.errors()
+    return str(errors[0]["loc"][0]) if errors and errors[0]["loc"] else None
 
 
 def _validation_message(exc, tool_name):
