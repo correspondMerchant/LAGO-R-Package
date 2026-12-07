@@ -146,6 +146,9 @@ def test_a_wrong_type_and_a_missing_argument_are_json_errors(bb_csv):
     assert body == {
         "error": "ValueError: the arguments do not fit optimize. `intervention_lower_bounds`: Input should be a valid list.",
         "warnings": [],
+        "code": "argument_invalid",
+        "argument": "intervention_lower_bounds",
+        "fix": "Send only the arguments the tool lists, with the types its schema gives.",
     }
     args = _bb_args(data_csv=bb_csv)
     del args["outcome_name"]
