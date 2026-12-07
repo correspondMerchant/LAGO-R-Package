@@ -84,6 +84,8 @@
 <li>
 <strong>Results:</strong> a new result field also goes into <code><a href="reference/lago_as_list.html">lago_as_list()</a></code> and the JSON Schema in <code>inst/schema/lago-result.schema.json</code>.</li>
 <li>
+<strong>MCP server:</strong> a refusal of the server itself raises <code>_Refusal(code, ...)</code> with a code listed in <code>R/errors_python.R</code>, so every error an agent gets has a code and a fix. <code>python/tests/test_agent_tasks.py</code> runs realistic agent tasks against the server; a change that breaks one makes the server harder for an agent to use.</li>
+<li>
 <strong>Apps:</strong> <code><a href="reference/lago_app.html">lago_app()</a></code> and <code><a href="reference/visualize_cost.html">visualize_cost()</a></code> listen on 127.0.0.1 only. In tests, never start an app: mock <code><a href="https://rdrr.io/pkg/shiny/man/runApp.html" class="external-link">shiny::runApp</a></code> and use <code><a href="https://rdrr.io/pkg/shiny/man/testServer.html" class="external-link">shiny::testServer()</a></code>.</li>
 <li>
 <strong>NEWS:</strong> every user-facing change gets a bullet in the development section of <code>NEWS.md</code>.</li>

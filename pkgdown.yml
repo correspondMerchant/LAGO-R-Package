@@ -4,7 +4,7 @@ pkgdown_sha: ~
 articles:
   articles/ai-agents: ai-agents.html
   lago-optimization: lago-optimization.html
-last_built: 2026-12-04T21:57Z
+last_built: 2026-12-07T17:49Z
 urls:
   reference: https://correspondmerchant.github.io/LAGO-R-Package/reference
   article: https://correspondmerchant.github.io/LAGO-R-Package/articles

@@ -2,6 +2,17 @@
 
 ## LAGOtrials (development version)
 
+- The MCP server’s own refusals, made before R runs (such as data given
+  twice, no costs, an unknown argument or an unknown tool), now carry a
+  `code`, the `argument` to change and a `fix`, as the refusals of R do.
+  Their codes are listed in
+  [`lago_error_codes()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_error_codes.md).
+
+- The Python test suite has agent tasks: realistic jobs an AI agent does
+  with the MCP server, done in the order its instructions give and
+  checked against oracles computed apart from the package. They run
+  without a language model.
+
 - New
   [`lago_suggest_settings()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_suggest_settings.md)
   reads the data and suggests starting arguments for
