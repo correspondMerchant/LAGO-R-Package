@@ -33,7 +33,10 @@ jobs:
           init=$(python3 -c 'import re; print(re.search(r"__version__ = \"(.+)\"", open("python/lago/__init__.py").read()).group(1))')
           srv=$(python3 -c 'import json; d=json.load(open("server.json")); print(d["version"]); assert all(p.get("version", d["version"]) == d["version"] for p in d["packages"]); assert d["packages"][0]["identifier"].endswith(":" + d["version"])')
           echo "tag $tag, pyproject $py, __init__ $init, server.json $srv"
-          test "$tag" = "$py" && test "$tag" = "$init" && test "$tag" = "$srv"
+          if [ "$tag" != "$py" ] || [ "$tag" != "$init" ] || [ "$tag" != "$srv" ]; then
+            echo "::error::the versions do not agree with the tag"
+            exit 1
+          fi
           echo "version=$tag" >> "$GITHUB_OUTPUT"
 
   pypi:
