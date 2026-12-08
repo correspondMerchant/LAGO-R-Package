@@ -115,3 +115,4 @@ POSIXct
 POSIXlt
 quasipoisson
 valgrind
+PyPI

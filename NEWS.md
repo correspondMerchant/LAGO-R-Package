@@ -1,5 +1,11 @@
 # LAGOtrials (development version)
 
+* New `lago_tools()` gives the LAGO functions as tools for AI agents, made with ellmer: `describe_data`, `suggest_settings`, `check_settings`, `optimize`, `sensitivity` and `budget`. Each tool returns JSON in the shape of `lago_as_list()` with the warnings of the package. A refused input gives a JSON object with its error, code, argument and fix, so the tool does not fail.
+
+* New `lago_mcp_server()` serves these tools to an MCP client, such as Claude Desktop or Claude Code, from R alone, with no Python. It runs over stdio with mcptools, opens no port, and offers no other tools. Add it to a client with `{"command": "Rscript", "args": ["-e", "LAGOtrials::lago_mcp_server()"]}`. ellmer and mcptools are suggested packages.
+
+* The Python package is now named `lagotrials` (version 0.2.0), ready for PyPI, and the MCP server has a Docker image with R and the package inside, so an MCP client needs only docker. A new `server.json` describes the server for the MCP registry, and a release workflow publishes the package, the image and the registry entry when a tag such as `mcp-v0.2.0` is pushed. Nothing is published before that.
+
 * The MCP server's own refusals, made before R runs (such as data given twice, no costs, an unknown argument or an unknown tool), now carry a `code`, the `argument` to change and a `fix`, as the refusals of R do. Their codes are listed in `lago_error_codes()`.
 
 * The Python test suite has agent tasks: realistic jobs an AI agent does with the MCP server, done in the order its instructions give and checked against oracles computed apart from the package. They run without a language model.
