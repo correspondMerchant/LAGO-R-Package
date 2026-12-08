@@ -66,8 +66,13 @@ lago_as_list <- function(x, ...) {
 #' @rdname lago_as_list
 #' @export
 lago_to_json <- function(x, ..., pretty = FALSE) {
+  .lago_json_text(lago_as_list(x, ...), pretty = pretty)
+}
+
+# a list as JSON text, with numbers that read back as the same numbers
+.lago_json_text <- function(x, pretty = FALSE) {
   jsonlite::toJSON(
-    lago_as_list(x, ...),
+    x,
     auto_unbox = TRUE, digits = I(17), null = "null", na = "null",
     pretty = pretty
   )
