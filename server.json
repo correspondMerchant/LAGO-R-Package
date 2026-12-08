@@ -1,0 +1,28 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.correspondmerchant/lagotrials",
+  "title": "LAGOtrials",
+  "description": "Adaptive trial optimization: the cheapest intervention that reaches an outcome or power goal.",
+  "repository": {
+    "url": "https://github.com/correspondMerchant/LAGO-R-Package",
+    "source": "github"
+  },
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/correspondmerchant/lagotrials-mcp:0.2.0",
+      "transport": {
+        "type": "stdio"
+      }
+    },
+    {
+      "registryType": "pypi",
+      "identifier": "lagotrials",
+      "version": "0.2.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

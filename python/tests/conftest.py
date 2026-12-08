@@ -1,4 +1,4 @@
-"""Shared pytest fixtures for the lago-python wrapper tests.
+"""Shared pytest fixtures for the lagotrials wrapper tests.
 
 These tests EMBED R via rpy2 and require the LAGOtrials R package to be installed.
 If R / rpy2 / LAGOtrials cannot be reached, the whole test module is skipped with a

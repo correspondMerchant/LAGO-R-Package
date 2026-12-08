@@ -1,4 +1,4 @@
-"""End-to-end tests for the lago-python wrapper.
+"""End-to-end tests for the lagotrials wrapper.
 
 Every test drives the REAL LAGOtrials R functions through rpy2. There is no mocked
 LAGOtrials math: the wrapper's job is only to convert inputs/outputs, so the tests
