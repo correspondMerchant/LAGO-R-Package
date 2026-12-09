@@ -4,7 +4,7 @@
 
 * New `lago_mcp_server()` serves these tools to an MCP client, such as Claude Desktop or Claude Code, from R alone, with no Python. It runs over stdio with mcptools, opens no port, and offers no other tools. Add it to a client with `{"command": "Rscript", "args": ["-e", "LAGOtrials::lago_mcp_server()"]}`. ellmer and mcptools are suggested packages.
 
-* The Python package is now named `lagotrials` (version 0.2.0), ready for PyPI, and the MCP server has a Docker image with R and the package inside, so an MCP client needs only docker. A new `server.json` describes the server for the MCP registry, and a release workflow publishes the package, the image and the registry entry when a tag such as `mcp-v0.2.0` is pushed. Nothing is published before that.
+* The MCP server has a Docker image, `ghcr.io/correspondmerchant/lagotrials-mcp`, with R, the package and the Python server inside, so an MCP client needs only docker. It runs over stdio, opens no port and needs no network. The image and the server's entry in the MCP registry are published with each release of the R package, when its version tag is pushed, so the image always holds a version that is on CRAN. The Python package is now named `lagotrials` and installs from GitHub.
 
 * The MCP server's own refusals, made before R runs (such as data given twice, no costs, an unknown argument or an unknown tool), now carry a `code`, the `argument` to change and a `fix`, as the refusals of R do. Their codes are listed in `lago_error_codes()`.
 

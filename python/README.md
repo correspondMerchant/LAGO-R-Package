@@ -1,7 +1,5 @@
 # lagotrials (Python)
 
-<!-- mcp-name: io.github.correspondmerchant/lagotrials -->
-
 A Python wrapper and an MCP server for the [LAGOtrials](https://github.com/correspondMerchant/LAGO-R-Package) R package, which optimizes the intervention package of Learn-As-you-GO (LAGO) adaptive trials. The MCP server lets an AI agent use LAGOtrials as a set of tools.
 
 ## Honest note (read this first)
@@ -31,12 +29,15 @@ LAGOtrials and this package inside, so nothing else needs installing (see
 [Docker](#docker) below).
 
 To install the Python package, first install R and the `LAGOtrials` R package
-(`install.packages("LAGOtrials")` in R), then:
+(`install.packages("LAGOtrials")` in R), then install it from GitHub. It is not
+on PyPI.
 
 ```bash
-pip install "lagotrials[mcp]"   # once it is on PyPI; drop [mcp] for the wrapper only
+pip install "lagotrials[mcp] @ git+https://github.com/correspondMerchant/LAGO-R-Package#subdirectory=python"
 pip install -e "python/[mcp]"   # from a clone of the repository
 ```
+
+Drop `[mcp]` for the wrapper without the MCP server.
 
 Point rpy2 at your R (example for a conda R):
 
@@ -514,15 +515,15 @@ python3 docker/smoke_test.py lagotrials-mcp
 The smoke test starts the image over stdio, lists its tools and runs one
 optimization.
 
-### Publishing
+### Releases
 
-`.github/workflows/release-mcp.yaml` publishes a release when a tag such as
-`mcp-v0.2.0` is pushed. It checks that the tag, `python/pyproject.toml`,
-`lago.__version__` and `server.json` give the same version, then publishes the
-package to PyPI as `lagotrials`, the image to the GitHub Container Registry,
-and the server to the MCP registry as
-`io.github.correspondmerchant/lagotrials`. PyPI needs a trusted publisher set
-up once first, as the workflow's header says.
+The image is published only with a release of the R package.
+`.github/workflows/release-mcp.yaml` runs when a tag such as `v1.4.0` is
+pushed, the tag pushed after CRAN accepts that version. It checks that the
+tag matches the version in `DESCRIPTION`, pushes the image as that version and
+as `latest`, and updates the server's entry in the MCP registry,
+`io.github.correspondmerchant/lagotrials`. A merged pull request publishes
+nothing: the `docker` workflow only builds the image and runs the smoke test.
 
 ## What does not convert cleanly
 
