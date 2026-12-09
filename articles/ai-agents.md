@@ -147,6 +147,23 @@ str(lago_as_list(res, confidence_set_rows = FALSE)$recommendation)
   are matched to the components and centers by name, so their order does
   not matter.
 
+## As an MCP server
+
+An MCP client, such as Claude Desktop or Claude Code, can use LAGOtrials
+as a set of tools in three ways. Each runs over stdio and opens no port.
+
+- **From R alone:**
+  [`lago_mcp_server()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_mcp_server.md)
+  serves the tools of
+  [`lago_tools()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_tools.md)
+  with the ellmer and mcptools packages. Add
+  `{"command": "Rscript", "args": ["-e", "LAGOtrials::lago_mcp_server()"]}`
+  to the client’s config.
+- **With docker:** the image `ghcr.io/correspondmerchant/lagotrials-mcp`
+  has R, the package and the Python server inside. See
+  `python/README.md` for its client config.
+- **From Python:** the server in the Python package, described below.
+
 ## From Python, and the MCP server
 
 The Python wrapper in `python/` has the same functions:

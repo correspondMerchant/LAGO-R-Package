@@ -220,6 +220,29 @@ their order does not matter.</li>
 </ul>
 </div>
 <div class="section level2">
+<h2 id="as-an-mcp-server">As an MCP server<a class="anchor" aria-label="anchor" href="#as-an-mcp-server"></a>
+</h2>
+<p>An MCP client, such as Claude Desktop or Claude Code, can use
+LAGOtrials as a set of tools in three ways. Each runs over stdio and
+opens no port.</p>
+<ul>
+<li>
+<strong>From R alone:</strong> <code><a href="../reference/lago_mcp_server.html">lago_mcp_server()</a></code> serves
+the tools of <code><a href="../reference/lago_tools.html">lago_tools()</a></code> with the ellmer and mcptools
+packages. Add
+<code>{"command": "Rscript", "args": ["-e", "LAGOtrials::lago_mcp_server()"]}</code>
+to the client’s config.</li>
+<li>
+<strong>With docker:</strong> the image
+<code>ghcr.io/correspondmerchant/lagotrials-mcp</code> has R, the
+package and the Python server inside. See <code>python/README.md</code>
+for its client config.</li>
+<li>
+<strong>From Python:</strong> the server in the Python package,
+described below.</li>
+</ul>
+</div>
+<div class="section level2">
 <h2 id="from-python-and-the-mcp-server">From Python, and the MCP server<a class="anchor" aria-label="anchor" href="#from-python-and-the-mcp-server"></a>
 </h2>
 <p>The Python wrapper in <code>python/</code> has the same functions:

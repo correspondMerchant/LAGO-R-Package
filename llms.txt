@@ -867,6 +867,10 @@ codes of the errors.
   : A LAGO result as a plain list, as JSON, or as a short summary
 - [`lago_error_codes()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_error_codes.md)
   : The codes of the errors LAGOtrials gives
+- [`lago_tools()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_tools.md)
+  : LAGO tools for AI agents
+- [`lago_mcp_server()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_mcp_server.md)
+  : Serve the LAGO tools to an AI agent over MCP
 
 ## Methods
 
