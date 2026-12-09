@@ -1,0 +1,12 @@
+.git
+renv
+docs
+**/__pycache__
+**/*.pyc
+.claude
+tests/testthat/_problems
+python/.pytest_cache
+*.Rcheck
+*.tar.gz
+.Rprofile
+renv.lock

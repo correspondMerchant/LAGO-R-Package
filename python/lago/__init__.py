@@ -1,4 +1,4 @@
-"""lago-python: a Python wrapper around the LAGOtrials R package.
+"""lagotrials: a Python wrapper around the LAGOtrials R package.
 
 This package EMBEDS R via rpy2. It does not reimplement any LAGOtrials math; every
 function here calls the corresponding exported R function in the installed
@@ -59,7 +59,7 @@ __all__ = [
     "lago_report",
 ]
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 
 @_bridge.in_r_context

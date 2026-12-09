@@ -1,6 +1,6 @@
-# lago-python
+# lagotrials (Python)
 
-A Python wrapper for the [LAGOtrials](https://github.com/correspondMerchant/LAGO-R-Package) R package.
+A Python wrapper and an MCP server for the [LAGOtrials](https://github.com/correspondMerchant/LAGO-R-Package) R package, which optimizes the intervention package of Learn-As-you-GO (LAGO) adaptive trials. The MCP server lets an AI agent use LAGOtrials as a set of tools.
 
 ## Honest note (read this first)
 
@@ -24,10 +24,20 @@ launches the R Shiny + D3 cost-function visualizer, unchanged, R-side).
 
 ## Install
 
+The quickest way to run the MCP server is the Docker image, which has R,
+LAGOtrials and this package inside, so nothing else needs installing (see
+[Docker](#docker) below).
+
+To install the Python package, first install R and the `LAGOtrials` R package
+(`install.packages("LAGOtrials")` in R), then install it from GitHub. It is not
+on PyPI.
+
 ```bash
-pip install rpy2 pandas
-pip install -e python/   # from the repo root, or `pip install .` inside python/
+pip install "lagotrials[mcp] @ git+https://github.com/correspondMerchant/LAGO-R-Package#subdirectory=python"
+pip install -e "python/[mcp]"   # from a clone of the repository
 ```
+
+Drop `[mcp]` for the wrapper without the MCP server.
 
 Point rpy2 at your R (example for a conda R):
 
@@ -466,9 +476,54 @@ rpy2 can find your R (adjust the paths to your R install):
 }
 ```
 
-Point `command` at the Python interpreter that has `lago-python[mcp]` installed
+Point `command` at the Python interpreter that has `lagotrials[mcp]` installed
 (use its absolute path, e.g. a venv/conda `python`, if it is not on the client's
 `PATH`).
+
+### Docker
+
+The image `ghcr.io/correspondmerchant/lagotrials-mcp` has R, the LAGOtrials R
+package, this package and the MCP server inside, so an MCP client needs only
+docker. The server talks over stdio. It opens no port, needs no network, and
+runs as a user without root. Add it to your client's config:
+
+```json
+{
+  "mcpServers": {
+    "lagotrials": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "--network", "none",
+               "-v", "/path/to/your/data:/data:ro",
+               "ghcr.io/correspondmerchant/lagotrials-mcp:latest"]
+    }
+  }
+}
+```
+
+The `-v` line lets the server read CSV files from your data folder, read only:
+give `data_csv` as a path inside the container, such as `/data/trial.csv`.
+Leave the line out if you pass data as `data_records`. Do not add `-p`: the
+server needs no published port.
+
+To build the image yourself, from the root of the repository:
+
+```bash
+docker build -f docker/Dockerfile -t lagotrials-mcp .
+python3 docker/smoke_test.py lagotrials-mcp
+```
+
+The smoke test starts the image over stdio, lists its tools and runs one
+optimization.
+
+### Releases
+
+The image is published only with a release of the R package.
+`.github/workflows/release-mcp.yaml` runs when a tag such as `v1.4.0` is
+pushed, the tag pushed after CRAN accepts that version. It checks that the
+tag matches the version in `DESCRIPTION`, pushes the image as that version and
+as `latest`, and updates the server's entry in the MCP registry,
+`io.github.correspondmerchant/lagotrials`. A merged pull request publishes
+nothing: the `docker` workflow only builds the image and runs the smoke test.
 
 ## What does not convert cleanly
 

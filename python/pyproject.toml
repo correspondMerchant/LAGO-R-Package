@@ -1,20 +1,24 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "lago-python"
-version = "0.1.0"
-description = "Python wrapper for the LAGOtrials R package (calls the real R functions via rpy2)."
+name = "lagotrials"
+version = "0.2.0"
+description = "Learn-As-you-GO (LAGO) trial optimization from Python and AI agents: a wrapper and an MCP server for the LAGOtrials R package."
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "GPL-3.0-only" }
+license = "GPL-3.0-only"
 authors = [
     { name = "Ante Bing", email = "abing@bu.edu" },
 ]
-keywords = ["LAGOtrials", "LAGO", "optimization", "rpy2", "R", "intervention"]
+keywords = ["LAGOtrials", "LAGO", "adaptive trials", "optimization", "rpy2", "R", "intervention", "mcp", "ai agents"]
 classifiers = [
-    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: R",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Medical Science Apps.",
+    "Topic :: Scientific/Engineering :: Mathematics",
 ]
 dependencies = [
     "rpy2>=3.5",
@@ -32,7 +36,9 @@ lago-mcp = "lago.mcp_server:main"
 
 [project.urls]
 Homepage = "https://github.com/correspondMerchant/LAGO-R-Package"
+Documentation = "https://correspondmerchant.github.io/LAGO-R-Package/"
 Issues = "https://github.com/correspondMerchant/LAGO-R-Package/issues"
+CRAN = "https://CRAN.R-project.org/package=LAGOtrials"
 
 [tool.setuptools.packages.find]
 where = ["."]

@@ -24,3 +24,6 @@
 ^\.claude$
 ^vignettes/articles$
 ^AGENTS\.md$
+^server\.json$
+^docker$
+^\.dockerignore$

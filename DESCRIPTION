@@ -32,6 +32,8 @@ LazyData: true
 Imports: rje, NlcOptim, cli, bslib (>= 0.7.0), shiny (>= 1.8.1), htmltools, ggplot2, shinyjs, Rcpp, later, jsonlite
 LinkingTo: Rcpp
 Suggests:
+    ellmer (>= 0.3.0),
+    mcptools,
     testthat (>= 3.0.0),
     tibble,
     knitr,

@@ -1,0 +1,23 @@
+# Build the MCP server image and check that it answers over stdio. Nothing is
+# pushed here: the release workflow publishes the image.
+on:
+  pull_request:
+    paths: ["docker/**", "python/**", "R/**", "src/**", "DESCRIPTION", "NAMESPACE", ".dockerignore"]
+  push:
+    branches: [main]
+    paths: ["docker/**", "python/**", "R/**", "src/**", "DESCRIPTION", "NAMESPACE", ".dockerignore"]
+
+name: docker
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -f docker/Dockerfile -t lagotrials-mcp:ci .
+      - name: Smoke test over stdio
+        run: python3 docker/smoke_test.py lagotrials-mcp:ci

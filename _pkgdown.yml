@@ -53,6 +53,8 @@ reference:
   - lago_check_settings
   - lago_as_list
   - lago_error_codes
+  - lago_tools
+  - lago_mcp_server
 - title: Methods
   desc: Methods for the objects returned by the functions above.
   contents:
