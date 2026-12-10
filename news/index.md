@@ -2,6 +2,18 @@
 
 ## LAGOtrials (development version)
 
+- The agent skill in `skills/lagotrials/` (version 3) now gives the
+  recommended order of calls,
+  [`lago_suggest_settings()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_suggest_settings.md),
+  then
+  [`lago_check_settings()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_check_settings.md),
+  then
+  [`lago_optimization()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_optimization.md),
+  shows how to act on error codes, and describes the JSON results, the
+  summary in plain words, and the three ways to serve the package to an
+  MCP client. It says which functions are only in the development
+  version.
+
 - New
   [`lago_tools()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_tools.md)
   gives the LAGO functions as tools for AI agents, made with ellmer:
