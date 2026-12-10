@@ -11,12 +11,14 @@ that an agent loads on demand.
   with this package: the core `lago_optimization()` workflow, goal modes, cost
   functions, the outcome model options including center level data,
   confidence sets and how to read them, sensitivity sweeps and budget searches,
-  the app, the MCP server, common errors, and the result object.
+  the app, the MCP servers, error codes and how to act on them, JSON results,
+  and the result object.
 
-To let an agent call the package as tools instead of writing R, use the MCP
-server in [`python/`](../python/README.md#mcp-server). The skill and the
-server work together: the skill explains the method and its caveats, and the
-server runs it.
+To let an agent call the package as tools instead of writing R, use an MCP
+server: `LAGOtrials::lago_mcp_server()` from R, the Docker image, or the
+Python server in [`python/`](../python/README.md#mcp-server). The skill and
+the server work together: the skill explains the method and its caveats, and
+the server runs it.
 
 ## Installing a skill
 
