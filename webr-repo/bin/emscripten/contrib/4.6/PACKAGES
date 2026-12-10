@@ -7,7 +7,7 @@ LinkingTo: Rcpp
 Suggests: ellmer (>= 0.3.0), mcptools, testthat (>= 3.0.0), tibble,
         knitr, rmarkdown, spelling
 License: GPL-3
-MD5sum: b3d1541be0926053c721af4ce381bf57
-Built: R 4.6.0; wasm32-unknown-emscripten; 2026-12-09 19:21:11 UTC;
+MD5sum: e054a5287e3d1d54cd42d951a29b629f
+Built: R 4.6.0; wasm32-unknown-emscripten; 2026-12-10 17:19:23 UTC;
         unix
 File: LAGOtrials_1.3.0.9000.tgz
