@@ -1,7 +1,7 @@
 ---
 name: lagotrials
-description: Runs Learn-As-you-GO (LAGO) adaptive-trial optimization with the LAGOtrials R package. Fits the outcome model, computes the cost-optimal recommended intervention for the next stage to reach an outcome and/or power goal, builds confidence sets, sweeps an input, and finds the best outcome for a budget. Use when the task mentions LAGO, LAGOtrials, lago_optimization(), lago_sensitivity(), lago_budget(), lago_app(), adaptive/multi-stage trial optimization, recommending an intervention package to hit a target outcome or power, designing cost functions with visualize_cost(), or building a confidence set for an optimal intervention.
-version: 2
+description: Runs Learn-As-you-GO (LAGO) adaptive-trial optimization with the LAGOtrials R package. Suggests starting settings from the data, checks a call before running it, fits the outcome model, computes the cost-optimal recommended intervention for the next stage to reach an outcome and/or power goal, builds confidence sets, sweeps an input, finds the best outcome for a budget, and returns results as JSON with a summary in plain words and errors with codes and fixes. Use when the task mentions LAGO, LAGOtrials, lago_optimization(), lago_sensitivity(), lago_budget(), lago_check_settings(), lago_suggest_settings(), lago_app(), the LAGOtrials MCP server, adaptive/multi-stage trial optimization, recommending an intervention package to hit a target outcome or power, designing cost functions with visualize_cost(), or building a confidence set for an optimal intervention.
+version: 3
 ---
 
 # LAGOtrials
@@ -29,7 +29,7 @@ The development version, with fixes not yet on CRAN:
 devtools::install_github("correspondMerchant/LAGO-R-Package")
 ```
 
-Seven exported functions:
+The main functions:
 - `lago_optimization()` is the main entry point. It does everything below in one call.
 - `lago_sensitivity()` sweeps one input and reports how the recommendation moves.
 - `lago_budget()` finds the best outcome a budget can buy.
@@ -39,6 +39,17 @@ Seven exported functions:
 - `visualize_cost()` is an interactive Shiny app to design cost functions.
 - `lago_report()` renders a shareable HTML report from a result.
 
+For programs and agents (see "Recommended workflow" below):
+- `lago_check_settings()` checks the arguments of `lago_optimization()`, and
+  fits the model, without the slow search. It returns the first problem with a
+  code and a fix.
+- `lago_as_list()`, `lago_to_json()` and `lago_summary_text()` give a result as
+  a list or JSON with a fixed shape, and as a summary in plain words.
+- `lago_error_codes()` lists the codes every refusal carries.
+- In the development version only: `lago_suggest_settings()` proposes starting
+  arguments from the data, and `lago_tools()` and `lago_mcp_server()` serve the
+  package to an MCP client from R.
+
 `lago_app()`, `visualize_cost()` and `lago_report()` open a browser or write a
 file, so do not call them from an unattended script. For a user who does not
 write R, suggest `lago_app()`, or `lago_app(result)` to open a result's
@@ -46,6 +57,26 @@ settings in the app.
 
 Before writing a call, read the help: `?lago_optimization`. It has many
 arguments, and the ones below are the essential ones.
+
+## Recommended workflow
+
+1. Start from the data. In the development version,
+   `lago_suggest_settings(data, "Y")` proposes the outcome type, the
+   components, their bounds from the range of the data, grid steps, and the
+   range of goals the model can reach (`$goal_range`). Ask the user for the
+   costs and the goal, and for bounds the next stage can deliver: the data's
+   range is only a start.
+2. Check the call with `lago_check_settings(...)`, which takes the same
+   arguments as `lago_optimization()`. Until `$ok` is TRUE, fix
+   `$problem$argument` as `$problem$fix` says, and check again.
+3. Run `lago_optimization(...)`, then `lago_sensitivity()` or `lago_budget()`
+   as needed.
+4. Report `lago_summary_text(res)` and the warnings together. For a program,
+   `lago_to_json(res)` gives every number with all its digits.
+
+Every refusal is an error of class `"lago_error"` with `code`, `argument` and
+`fix`. Read them with `tryCatch(..., lago_error = function(e) e)` and act on
+the code and the fix, not on the message text.
 
 ## Core workflow
 
@@ -126,7 +157,8 @@ coefficient list (also in `getOption("lago_cost_list")`), ready to pass as
   center and period, with the outcome as a share in a column named
   `proportion` and each row's patients in `center_sample_size`. The outcome
   must be binary, `outcome_name` must be `"proportion"`, and center effects are
-  on unless `include_center_effects = FALSE`. `weights` is ignored.
+  on unless `include_center_effects = FALSE` (or `center_characteristics` is
+  given, which turns them off by default). `weights` is ignored.
 - Fixed effects: `include_center_effects = TRUE` (+ `center_effects_optimization_values`)
   and `include_time_effects = TRUE` (+ `time_effect_optimization_value`).
 - `center_characteristics` (+ `center_characteristics_optimization_values`) and
@@ -192,6 +224,9 @@ distinguish from the goal," not "interventions that meet it."
 
 ## Troubleshooting
 
+Every error names its problem with a code. `lago_error_codes()` describes them
+all, and `e$fix` says what to change. Common ones:
+
 - "The intervention component(s) ... are entirely NA" / "additional covariate(s)
   ... are entirely NA": that column has no observed values. Remove it or supply
   data.
@@ -232,11 +267,22 @@ a row with status `"error"`, not a stopped sweep.
 
 ## From an agent: the MCP server
 
-`python/lago/mcp_server.py` in the repository serves the package over the
-Model Context Protocol, with the tools `describe_data`, `optimize`,
-`sensitivity` and `budget`. It needs R, LAGOtrials and Python with rpy2, as
-`python/README.md` explains. Each result has a `warnings` list with the warnings of the
-package. Report them with the numbers.
+The package can be served to an MCP client, such as Claude Desktop or Claude
+Code, as the tools `describe_data`, `suggest_settings`, `check_settings`,
+`optimize`, `sensitivity` and `budget`. Each runs over stdio and opens no port.
+There are three ways:
+- From R alone (development version): `LAGOtrials::lago_mcp_server()`, with
+  the ellmer and mcptools packages installed. Client config:
+  `{"command": "Rscript", "args": ["-e", "LAGOtrials::lago_mcp_server()"]}`.
+- With docker: the image `ghcr.io/correspondmerchant/lagotrials-mcp`, which has
+  R and the package inside, once it is published with the next CRAN release.
+- From Python: `python/lago/mcp_server.py` in the repository, as
+  `python/README.md` explains.
+
+Call the tools in the order above: `check_settings` before `optimize`. Each
+result has a `warnings` list with the warnings of the package, and a `summary`.
+Report them with the numbers. An error result has `code`, `argument` and
+`fix`. JSON has no NaN or Infinity: a goal sent as NaN arrives as null.
 
 ## The result object
 
@@ -245,13 +291,21 @@ with `print()`, `summary()`, and `plot()` methods. Key fields: `rec_int`,
 `rec_int_cost`, `est_outcome_goal`, `est_outcome_ci` (the CI at the
 recommendation, 95% by default), `cs` (confidence set), and `model` (the fitted
 glm). `plot()` visualizes the confidence set, and `lago_report(res)` writes the
-full result to a shareable HTML file.
+full result to a shareable HTML file. `lago_to_json(res)` writes the result
+with a fixed shape (the JSON Schema is in
+`system.file("schema", "lago-result.schema.json", package = "LAGOtrials")`),
+and `lago_summary_text(res)` says in plain words what to do and how sure the
+estimate is, or that the goal is out of reach.
 
 ## Additional resources
 
 - Vignette: "Optimizing an intervention with LAGO" (`browseVignettes("LAGOtrials")`).
-- Help: `?lago_optimization`, `?lago_sensitivity`, `?lago_budget`, `?lago_app`,
-  `?get_confidence_set`, `?visualize_cost`, `?lago_report`.
+- Article for programs and agents: "Using LAGOtrials from a program or an AI
+  agent", on the package site,
+  <https://correspondmerchant.github.io/LAGO-R-Package/articles/ai-agents.html>.
+- Help: `?lago_optimization`, `?lago_check_settings`, `?lago_sensitivity`,
+  `?lago_budget`, `?lago_app`, `?get_confidence_set`, `?visualize_cost`,
+  `?lago_report`, `?lago_as_list`, `?lago_error_codes`.
 - Methods paper: Bing, Spiegelman, Nevo, Lok (2025), Biometrics,
   <doi:10.1093/biomtc/ujaf061>. Foundational: Nevo, Lok, Spiegelman (2021),
   Annals of Statistics, <doi:10.1214/20-aos1978>.

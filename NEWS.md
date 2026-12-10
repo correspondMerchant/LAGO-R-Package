@@ -1,5 +1,7 @@
 # LAGOtrials (development version)
 
+* The agent skill in `skills/lagotrials/` (version 3) now gives the recommended order of calls, `lago_suggest_settings()`, then `lago_check_settings()`, then `lago_optimization()`, shows how to act on error codes, and describes the JSON results, the summary in plain words, and the three ways to serve the package to an MCP client. It says which functions are only in the development version.
+
 * New `lago_tools()` gives the LAGO functions as tools for AI agents, made with ellmer: `describe_data`, `suggest_settings`, `check_settings`, `optimize`, `sensitivity` and `budget`. Each tool returns JSON in the shape of `lago_as_list()` with the warnings of the package. A refused input gives a JSON object with its error, code, argument and fix, so the tool does not fail.
 
 * New `lago_mcp_server()` serves these tools to an MCP client, such as Claude Desktop or Claude Code, from R alone, with no Python. It runs over stdio with mcptools, opens no port, and offers no other tools. Add it to a client with `{"command": "Rscript", "args": ["-e", "LAGOtrials::lago_mcp_server()"]}`. ellmer and mcptools are suggested packages.
