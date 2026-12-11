@@ -679,7 +679,8 @@ def _model_doc(fn):
     plot = (
         "\n    Plot: `include_plot` true also returns the plot of the result as a PNG\n"
         "    image beside the JSON, for a user who can see images. When there is\n"
-        "    nothing to plot, such as an empty confidence set, `plot_note` says why.\n"
+        "    nothing to plot, such as an empty confidence set, the result field\n"
+        "    plot_note says why.\n"
         if "include_plot" in params else ""
     )
     return MODEL_ARGS_DOC.format(group=group, shrink=shrink, plot=plot)
