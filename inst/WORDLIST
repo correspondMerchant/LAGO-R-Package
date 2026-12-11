@@ -116,3 +116,4 @@ POSIXlt
 quasipoisson
 valgrind
 PyPI
+stderr

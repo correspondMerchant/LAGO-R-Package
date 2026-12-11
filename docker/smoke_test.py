@@ -1,7 +1,8 @@
 """Start the MCP server image over stdio and check that it answers.
 
-It sends initialize, then tools/list, then one optimize call on a small data
-set, and checks the answers. It uses only the standard library, so it runs
+It sends initialize, then tools/list, then load_data on a small data set,
+then one optimize call by its dataset_id with the plot, and checks the
+answers. It uses only the standard library, so it runs
 anywhere Python 3 and docker are installed:
 
     python3 docker/smoke_test.py lagotrials-mcp:dev
@@ -11,20 +12,17 @@ import subprocess
 import sys
 
 IMAGE = sys.argv[1] if len(sys.argv) > 1 else "lagotrials-mcp:dev"
-EXPECTED = {"describe_data", "suggest_settings", "check_settings", "optimize", "sensitivity", "budget"}
+EXPECTED = {"load_data", "describe_data", "suggest_settings", "check_settings", "optimize", "sensitivity", "budget"}
 
-records = [{"x": x / 10, "y": 2 + 3 * x / 10 + (0.1 if x % 2 else -0.1)} for x in range(30)]
+records = [{"x": x / 10, "y": 2 + 3 * x / 10 + 0.8 * (x % 3 - 1)} for x in range(30)]
 messages = [
     {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
         "protocolVersion": "2025-06-18", "capabilities": {},
         "clientInfo": {"name": "smoke-test", "version": "1"}}},
     {"jsonrpc": "2.0", "method": "notifications/initialized"},
     {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
-    {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "optimize", "arguments": {
-        "data_records": records, "outcome_name": "y", "outcome_type": "continuous",
-        "intervention_components": ["x"], "intervention_lower_bounds": [0.0],
-        "intervention_upper_bounds": [3.0], "cost_list_of_vectors": [[0.0, 1.0]],
-        "outcome_goal": 5.0}}},
+    {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "load_data", "arguments": {
+        "data_records": records}}},
 ]
 
 proc = subprocess.Popen(
@@ -44,15 +42,24 @@ for message in messages:
             if reply.get("id") == message["id"]:
                 answers[message["id"]] = reply
                 break
+    if message.get("id") == 3:
+        dataset_id = json.loads(answers[3]["result"]["content"][0]["text"])["dataset_id"]
+        messages.append({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "optimize", "arguments": {
+            "dataset_id": dataset_id, "outcome_name": "y", "outcome_type": "continuous",
+            "intervention_components": ["x"], "intervention_lower_bounds": [0.0],
+            "intervention_upper_bounds": [3.0], "cost_list_of_vectors": [[0.0, 1.0]],
+            "outcome_goal": 8.0, "include_plot": True}}})
 proc.stdin.close()
 proc.wait(timeout=60)
 
 assert answers[1]["result"]["serverInfo"]["name"], answers[1]
 tools = {t["name"] for t in answers[2]["result"]["tools"]}
 assert tools == EXPECTED, tools
-call = answers[3]["result"]
+call = answers[4]["result"]
 assert not call.get("isError"), call
 payload = json.loads(call["content"][0]["text"])
-assert abs(payload["est_outcome_goal"] - 5.0) < 1e-3, payload
+image = next(c for c in call["content"] if c["type"] == "image")
+assert image["mimeType"] == "image/png" and len(image["data"]) > 1000, image["mimeType"]
+assert abs(payload["est_outcome_goal"] - 8.0) < 1e-3, payload
 assert payload["summary"].startswith("The cheapest intervention"), payload
 print("smoke test passed:", sorted(tools), "rec_int", payload["rec_int"])

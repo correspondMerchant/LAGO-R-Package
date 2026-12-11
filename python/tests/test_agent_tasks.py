@@ -262,7 +262,7 @@ def test_task_an_unknown_argument_names_the_tool(records):
 def test_task_the_instructions_name_the_tools_in_order():
     """The server tells an agent which tool comes first, and every tool exists."""
     text = S.mcp.instructions
-    order = [text.index(name) for name in ("describe_data", "suggest_settings", "check_settings", "optimize")]
+    order = [text.index(name) for name in ("load_data", "describe_data", "suggest_settings", "check_settings", "optimize")]
     assert order == sorted(order)
     tools = {t.name for t in asyncio.run(S.mcp.list_tools())}
-    assert tools == {"describe_data", "suggest_settings", "check_settings", "optimize", "sensitivity", "budget"}
+    assert tools == {"load_data", "describe_data", "suggest_settings", "check_settings", "optimize", "sensitivity", "budget"}

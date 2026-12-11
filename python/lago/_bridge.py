@@ -813,6 +813,56 @@ def _by_name(names, values):
     return dict(zip(keys, values))
 
 
+# The R value of the last call_lago() in this context, so a caller such as the
+# MCP server can plot the result of lago.sensitivity() or lago.budget(), which
+# return Python values
+_last_result = contextvars.ContextVar("lago_last_result", default=None)
+
+
+def last_result():
+    """The R value the last :func:`call_lago` returned in this context, or None."""
+    return _last_result.get()
+
+
+@in_r_context
+def plot_png(result, width=7, height=5, dpi=100):
+    """The plot of an R LAGO result as ``(png_bytes, note)``, from its ``plot()`` method.
+
+    The plot is drawn on a PNG device in R's temporary folder, whether it is
+    a ggplot or drawn with base graphics, and the file is removed after. When
+    there is nothing to plot, such as an empty confidence set, the bytes are
+    empty and the note gives the reason R gave.
+    """
+    s = _ensure()
+    if "plot_png" not in s:
+        # the PNG device is opened first, so a plot drawn with base graphics,
+        # as for one component, lands in the file too, and a ggplot is printed
+        # on it
+        s["plot_png"] = s["ro"].r("""function(x, w, h, dpi) {
+          path <- tempfile(fileext = ".png")
+          on.exit(unlink(path))
+          note <- character(0)
+          type <- if (isTRUE(capabilities("cairo"))) "cairo" else getOption("bitmapType")
+          grDevices::png(path, width = w * dpi, height = h * dpi, res = dpi, type = type)
+          tryCatch(
+            withCallingHandlers({
+              p <- plot(x)
+              if (inherits(p, "ggplot")) print(p)
+            }, message = function(m) {
+              note <<- c(note, trimws(conditionMessage(m)))
+              invokeRestart("muffleMessage")
+            }),
+            finally = grDevices::dev.off()
+          )
+          png <- if (file.exists(path)) readBin(path, "raw", file.info(path)$size) else raw(0)
+          list(png = png, note = paste(note, collapse = " "))
+        }""")
+    out = s["plot_png"](result, width, height, dpi)
+    png = bytes(out.rx2("png"))
+    note = str(out.rx2("note")[0])
+    return png, (note or "There is nothing to plot for this result.")
+
+
 def summary_text(result):
     """The summary of an R LAGO result in plain words, from ``lago_summary_text()``.
 
@@ -933,7 +983,9 @@ def call_lago(name: str, kwargs: dict):
             argument=_r_text(out.rx2("argument")),
             fix=python_hint(fix) if isinstance(fix, str) else fix,
         )
-    return out.rx2("value")
+    value = out.rx2("value")
+    _last_result.set(value)
+    return value
 
 
 def r_sensitivity_to_df(result):

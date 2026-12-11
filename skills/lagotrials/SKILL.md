@@ -269,7 +269,7 @@ a row with status `"error"`, not a stopped sweep.
 
 The package can be served to an MCP client, such as Claude Desktop or Claude
 Code, as the tools `describe_data`, `suggest_settings`, `check_settings`,
-`optimize`, `sensitivity` and `budget`. Each runs over stdio and opens no port.
+`optimize`, `sensitivity` and `budget` (and `load_data` in the Python server). Each runs over stdio and opens no port.
 There are three ways:
 - From R alone (development version): `LAGOtrials::lago_mcp_server()`, with
   the ellmer and mcptools packages installed. Client config:
@@ -279,7 +279,11 @@ There are three ways:
 - From Python: `python/lago/mcp_server.py` in the repository, as
   `python/README.md` explains.
 
-Call the tools in the order above: `check_settings` before `optimize`. Each
+Call the tools in the order above: `check_settings` before `optimize`. With
+the Python server or the Docker image, first call `load_data` once and pass its
+`dataset_id` to every later tool instead of the rows, and add
+`include_plot: true` to `optimize`, `sensitivity` or `budget` to get the plot
+as an image. Each
 result has a `warnings` list with the warnings of the package, and a `summary`.
 Report them with the numbers. An error result has `code`, `argument` and
 `fix`. JSON has no NaN or Infinity: a goal sent as NaN arrives as null.
