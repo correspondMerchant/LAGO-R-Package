@@ -164,6 +164,11 @@ as a set of tools in three ways. Each runs over stdio and opens no port.
   `python/README.md` for its client config.
 - **From Python:** the server in the Python package, described below.
 
+The Python server and the Docker image also have a `load_data` tool,
+which keeps a dataset and returns a `dataset_id` to pass instead of the
+rows, and an `include_plot` argument, which returns the plot of a result
+as an image.
+
 ## From Python, and the MCP server
 
 The Python wrapper in `python/` has the same functions:
