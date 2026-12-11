@@ -331,6 +331,10 @@ runtime, exactly as for the wrapper. It is **not** an R-free install.
 
 ### Tools exposed
 
+- **`load_data`** loads a dataset once and returns a `dataset_id`, with the
+  same description `describe_data` gives. Every other tool takes
+  `dataset_id` in place of `data_csv` or `data_records`, so an agent sends the
+  rows once instead of with every call (see [Load the data once](#load-the-data-once)).
 - **`describe_data`** lists the columns of a dataset with their type, missing
   values, number of distinct values, whether they are 0/1, and the range of
   each numeric column. An agent should call it first, to choose the components,
@@ -433,6 +437,42 @@ supporting the goal.
 `visualize_cost` and `lago_app` (each opens a blocking browser app) and
 `lago_report` (writes an HTML file) are intentionally **not** exposed: none of them
 maps cleanly onto a request/response tool call.
+
+### Load the data once
+
+Every tool takes the data in one of three ways: `data_records` (the rows as a
+list of objects), `data_csv` (a path to a CSV file the server can read), or
+`dataset_id`. Sending `data_records` with every call costs tokens and time,
+since the whole dataset travels each time. Instead, call `load_data` once:
+
+```json
+{"tool": "load_data", "arguments": {"data_records": [{"mpg": 21, "gear": 4, "qsec": 16.46}, "..."]}}
+```
+
+It returns `{"dataset_id": "ds_3f2a9c1b7e04", "n_rows": 32, "columns": [...]}`.
+Then pass the id to every later call:
+
+```json
+{"tool": "optimize", "arguments": {"dataset_id": "ds_3f2a9c1b7e04", "outcome_name": "mpg", "...": "..."}}
+```
+
+The id gives exactly the same results as sending the rows. Loading the same
+data again gives the same id. The server keeps the data in memory while it
+runs, and keeps the 20 datasets used last. An id the server no longer keeps
+gives the error code `dataset_unknown`: load the data again.
+
+### Plots as images
+
+`optimize`, `sensitivity` and `budget` take `include_plot: true`. The result
+then has the plot of the package (the confidence set, the cost of each swept
+value, or the budget frontier) as a PNG image beside its JSON. A client that
+shows images, such as Claude Desktop, shows the plot to the user, and a model
+that reads images can look at it. When there is nothing to plot, such as an
+empty confidence set, the result has no image and `plot_note` says why.
+Without `include_plot` the result is JSON only, as before.
+
+These two features are in the Python server and the Docker image. The R-only
+server, `LAGOtrials::lago_mcp_server()`, does not have them yet.
 
 ### Install
 

@@ -236,7 +236,7 @@ def test_sensitivity_bad_parameter_returns_error(mtcars_records):
 def test_tools_registered_with_expected_schemas():
     tools = asyncio.run(S.mcp.list_tools())
     by_name = {t.name: t for t in tools}
-    assert set(by_name) == {"describe_data", "suggest_settings", "check_settings", "optimize", "sensitivity", "budget"}
+    assert set(by_name) == {"load_data", "describe_data", "suggest_settings", "check_settings", "optimize", "sensitivity", "budget"}
     # each model tool explains the shared model arguments, and the server
     # tells the agent how to use the tools
     for name in ("optimize", "sensitivity", "budget"):
@@ -746,7 +746,7 @@ def test_the_server_answers_while_a_tool_runs(mtcars_records):
         return answered_after, time.monotonic() - started, len(listed)
 
     answered, finished, n_tools = asyncio.run(scenario())
-    assert n_tools == 6
+    assert n_tools == 7
     # the list came back while the budget search was still running
     assert answered < finished
 

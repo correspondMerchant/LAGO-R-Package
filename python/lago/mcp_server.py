@@ -64,6 +64,7 @@ a subprocess and speaks JSON-RPC over stdin/stdout.
 
 from __future__ import annotations
 
+import collections
 import contextvars
 import functools
 import json
@@ -75,6 +76,7 @@ import anyio
 from mcp.server.fastmcp import FastMCP
 
 import lago
+from lago import _bridge
 from lago._bridge import collect_warnings
 
 INSTRUCTIONS = """\
@@ -84,7 +86,9 @@ cheapest intervention package for the next stage that is expected to reach an
 outcome goal or a power goal.
 
 How to use them well:
-1. Call describe_data first, then suggest_settings for starting arguments:
+1. Call load_data once with the data, and pass the `dataset_id` it returns to
+   every later tool instead of the rows. Then call describe_data, and
+   suggest_settings for starting arguments:
    bounds from the data, grid steps, and the range of goals the model can
    reach. Choose the outcome, the components and their bounds, and any center
    characteristic value, from what they report. A value outside the data is
@@ -273,34 +277,59 @@ mcp = _StrictFastMCP("lago", instructions=INSTRUCTIONS)
 # --------------------------------------------------------------------------
 # Shared helpers
 # --------------------------------------------------------------------------
-def _resolve_data(data_csv, data_records):
-    """Return a pandas DataFrame from EXACTLY ONE of the two data inputs.
+# The datasets load_data() keeps, by id, in the server process. The oldest
+# goes when a new one would make more than _MAX_DATASETS.
+_DATASETS: "collections.OrderedDict[str, Any]" = collections.OrderedDict()
+_MAX_DATASETS = 20
 
-    Exactly one of ``data_csv`` (a path to a CSV file) or ``data_records`` (a
-    list of row dicts) must be supplied; giving both or neither raises a clear
-    ``ValueError`` naming the problem.
+
+def _dataset(dataset_id):
+    """The DataFrame kept under ``dataset_id``, or a refusal naming the ids kept."""
+    if dataset_id not in _DATASETS:
+        kept = ", ".join(_DATASETS) or "none"
+        raise _Refusal(
+            "dataset_unknown",
+            f"`dataset_id` {dataset_id!r} is not a dataset this server keeps. It keeps: {kept}.",
+            "dataset_id", "Call load_data again and use the dataset_id it returns.",
+        )
+    _DATASETS.move_to_end(dataset_id)
+    return _DATASETS[dataset_id]
+
+
+def _resolve_data(data_csv, data_records, dataset_id=None):
+    """Return a pandas DataFrame from EXACTLY ONE of the data inputs.
+
+    Exactly one of ``data_csv`` (a path to a CSV file), ``data_records`` (a
+    list of row dicts) or ``dataset_id`` (from load_data) must be supplied;
+    giving more or none raises a clear error naming the problem. The server
+    swaps a ``dataset_id`` for its DataFrame before the R worker runs the
+    tool, so the worker gets the DataFrame as ``data_records``.
     """
     import pandas as pd
 
+    if isinstance(data_records, pd.DataFrame) and data_csv is None and dataset_id is None:
+        return data_records.copy()
     given = [
         name
-        for name, val in (("data_csv", data_csv), ("data_records", data_records))
+        for name, val in (("data_csv", data_csv), ("data_records", data_records), ("dataset_id", dataset_id))
         if val is not None
     ]
     if not given:
         raise _Refusal(
             "data_null",
-            "provide exactly one of `data_csv` (a path to a CSV file) or "
-            "`data_records` (a list of row dicts); neither was given.",
-            "data_records", "Give data_records, a list of row dicts, or data_csv, a path to a CSV file.",
+            "provide exactly one of `data_csv` (a path to a CSV file), "
+            "`data_records` (a list of row dicts) or `dataset_id` (from load_data); none was given.",
+            "data_records", "Give dataset_id from load_data, data_records, a list of row dicts, or data_csv, a path to a CSV file.",
         )
-    if len(given) == 2:
+    if len(given) > 1:
         raise _Refusal(
             "data_given_twice",
-            "provide exactly one of `data_csv` or `data_records`, not both; "
-            "both were given.",
-            "data_csv", "Drop one of data_csv and data_records.",
+            "provide exactly one of `data_csv`, `data_records` or `dataset_id`; "
+            + " and ".join(f"`{g}`" for g in given) + " were given.",
+            given[0], "Give the data one way only.",
         )
+    if dataset_id is not None:
+        return _dataset(dataset_id).copy()
     if data_csv is not None:
         return pd.read_csv(data_csv)
     if not isinstance(data_records, list) or not data_records:
@@ -587,9 +616,10 @@ def _records(df):
 
 # The model arguments every model tool takes, explained once for the agent.
 MODEL_ARGS_DOC = """
-    Data: EXACTLY ONE of `data_csv` (a path to a CSV file the server reads) or
-    `data_records` (a list of row dicts, one per row).
-
+    Data: EXACTLY ONE of `dataset_id` (from load_data, best when you call
+    more than one tool), `data_csv` (a path to a CSV file the server reads)
+    or `data_records` (a list of row dicts, one per row).
+{plot}
     Costs: EXACTLY ONE of `cost_list_of_vectors` (one list of polynomial
     coefficients per component, [c0, c1, ...] for c0 + c1 x + ...) or
     `unit_costs` (one cost per unit per component) with
@@ -646,7 +676,13 @@ def _model_doc(fn):
         " Shrinking method: `prev_recommended_interventions`."
         if "prev_recommended_interventions" in params else ""
     )
-    return MODEL_ARGS_DOC.format(group=group, shrink=shrink)
+    plot = (
+        "\n    Plot: `include_plot` true also returns the plot of the result as a PNG\n"
+        "    image beside the JSON, for a user who can see images. When there is\n"
+        "    nothing to plot, such as an empty confidence set, `plot_note` says why.\n"
+        if "include_plot" in params else ""
+    )
+    return MODEL_ARGS_DOC.format(group=group, shrink=shrink, plot=plot)
 
 
 def _with_model_doc(fn):
@@ -663,11 +699,14 @@ def _with_model_doc(fn):
 # --------------------------------------------------------------------------
 # Tool 0: describe_data
 # --------------------------------------------------------------------------
-def describe_data(data_csv: str | None = None, data_records: list[dict] | None = None) -> Any:
+def describe_data(
+    data_csv: str | None = None, data_records: list[dict] | None = None, dataset_id: str | None = None,
+) -> Any:
     """Describe the columns of a dataset, to choose the arguments of the other tools.
 
-    Provide EXACTLY ONE of `data_csv` (a path to a CSV file) or `data_records`
-    (a list of row dicts). Returns `n_rows` and one entry per column with its
+    Provide EXACTLY ONE of `data_csv` (a path to a CSV file), `data_records`
+    (a list of row dicts) or `dataset_id` (from load_data). Returns `n_rows`
+    and one entry per column with its
     `type` ("numeric", "logical" for true and false, or "text"), `n_missing`,
     `n_distinct`, whether it is `binary` (only 0 and 1, or true and false), and
     for a numeric column its `min` and `max`, and an empty `warnings` list.
@@ -676,32 +715,68 @@ def describe_data(data_csv: str | None = None, data_records: list[dict] | None =
     `{"error": "...", "warnings": []}` as an error result.
     """
     try:
-        import pandas as pd
-
-        df = _resolve_data(data_csv, data_records)
-        cols = []
-        for name in df.columns:
-            col = df[name]
-            logical = pd.api.types.is_bool_dtype(col) or (
-                col.dtype == object and len(col.dropna()) > 0 and all(isinstance(v, bool) for v in col.dropna())
-            )
-            numeric = pd.api.types.is_numeric_dtype(col) and not logical
-            values = col.dropna()
-            entry = {
-                "name": str(name),
-                "type": "logical" if logical else "numeric" if numeric else "text",
-                "n_missing": int(col.isna().sum()),
-                "n_distinct": int(values.nunique()),
-                # a true/false column works as a binary outcome too
-                "binary": bool(logical or (numeric and len(values) > 0 and set(values.unique()) <= {0, 1})),
-            }
-            if numeric and len(values):
-                entry["min"] = _finite(values.min())
-                entry["max"] = _finite(values.max())
-            cols.append(entry)
-        return {"n_rows": int(len(df)), "columns": cols, "warnings": []}
+        return _describe(_resolve_data(data_csv, data_records, dataset_id))
     except Exception as exc:  # noqa: BLE001 - surface a clean message, not a crash
         return _error(exc)
+
+
+def _describe(df):
+    """The description of a DataFrame that describe_data and load_data return."""
+    import pandas as pd
+
+    cols = []
+    for name in df.columns:
+        col = df[name]
+        logical = pd.api.types.is_bool_dtype(col) or (
+            col.dtype == object and len(col.dropna()) > 0 and all(isinstance(v, bool) for v in col.dropna())
+        )
+        numeric = pd.api.types.is_numeric_dtype(col) and not logical
+        values = col.dropna()
+        entry = {
+            "name": str(name),
+            "type": "logical" if logical else "numeric" if numeric else "text",
+            "n_missing": int(col.isna().sum()),
+            "n_distinct": int(values.nunique()),
+            # a true/false column works as a binary outcome too
+            "binary": bool(logical or (numeric and len(values) > 0 and set(values.unique()) <= {0, 1})),
+        }
+        if numeric and len(values):
+            entry["min"] = _finite(values.min())
+            entry["max"] = _finite(values.max())
+        cols.append(entry)
+    return {"n_rows": int(len(df)), "columns": cols, "warnings": []}
+
+
+# --------------------------------------------------------------------------
+# Tool: load_data
+# --------------------------------------------------------------------------
+def load_data(data_csv: str | None = None, data_records: list[dict] | None = None) -> Any:
+    """Load a dataset once, and get a `dataset_id` to use in place of the data.
+
+    Provide EXACTLY ONE of `data_csv` (a path to a CSV file) or `data_records`
+    (a list of row dicts). The server keeps the data while it runs, so every
+    later tool call can pass `dataset_id` instead of sending the rows again,
+    which saves tokens and time. Loading the same data again gives the same id.
+    The server keeps the 20 datasets used last. Returns `dataset_id`, and the
+    description describe_data gives: `n_rows`, one entry per column, and
+    `warnings`. {refusal}
+    """
+    import hashlib
+
+    try:
+        df = _resolve_data(data_csv, data_records)
+        digest = hashlib.sha256(df.to_csv(index=False).encode("utf-8")).hexdigest()[:12]
+        dataset_id = f"ds_{digest}"
+        _DATASETS[dataset_id] = df
+        _DATASETS.move_to_end(dataset_id)
+        while len(_DATASETS) > _MAX_DATASETS:
+            _DATASETS.popitem(last=False)
+        return {"dataset_id": dataset_id, **_describe(df)}
+    except Exception as exc:  # noqa: BLE001 - surface a clean message, not a crash
+        return _error(exc)
+
+
+load_data.__doc__ = load_data.__doc__.format(refusal=REFUSAL_DOC)
 
 
 # --------------------------------------------------------------------------
@@ -717,6 +792,7 @@ def optimize(
     cost_list_of_vectors: list[list[float]] | None = None,
     data_csv: str | None = None,
     data_records: list[dict] | None = None,
+    dataset_id: str | None = None,
     outcome_goal: float | None = None,
     power_goal: float | None = None,
     outcome_goal_intention: str = "maximize",
@@ -755,6 +831,7 @@ def optimize(
     optimization_method: str | None = None,
     optimization_grid_search_step_size: list[float] | None = None,
     prev_recommended_interventions: list[float] | None = None,
+    include_plot: bool = False,
 ) -> dict:
     """Run one LAGO optimization and return the recommended intervention.
 
@@ -779,7 +856,7 @@ def optimize(
     """
     p = dict(locals())
     try:
-        data, outcome = _prepare_data(_resolve_data(data_csv, data_records), p)
+        data, outcome = _prepare_data(_resolve_data(data_csv, data_records, dataset_id), p)
         extra = _model_kwargs(p, data)
         extra["include_confidence_set"] = include_confidence_set
         if confidence_set_grid_step_size is not None:
@@ -823,6 +900,8 @@ def optimize(
             out["confidence_set"] = _records(cs)
         out["summary"] = res.get("summary")
         out["warnings"] = warned
+        if include_plot:
+            _add_plot(out, res["_r_object"])
         return out
     except Exception as exc:  # noqa: BLE001 - surface a clean message, not a crash
         return _error(exc, locals().get("warned"))
@@ -835,12 +914,13 @@ def suggest_settings(
     outcome_name: str,
     data_csv: str | None = None,
     data_records: list[dict] | None = None,
+    dataset_id: str | None = None,
     outcome_type: str | None = None,
     intervention_components: list[str] | None = None,
 ) -> dict:
     """Suggest starting arguments for `optimize`, read from the data.
 
-    Provide EXACTLY ONE of `data_csv` or `data_records`, and the outcome
+    Provide EXACTLY ONE of `dataset_id`, `data_csv` or `data_records`, and the outcome
     column. `outcome_type` ("binary" or "continuous") and
     `intervention_components` are read from the data when left out. Returns
     `arguments` (the outcome type, the components, their bounds from the data
@@ -852,7 +932,7 @@ def suggest_settings(
     deliver. Then call check_settings with the full arguments. {refusal}
     """
     try:
-        data = _resolve_data(data_csv, data_records)
+        data = _resolve_data(data_csv, data_records, dataset_id)
         return lago.suggest_settings(
             data=data, outcome_name=outcome_name, outcome_type=outcome_type,
             intervention_components=intervention_components,
@@ -877,6 +957,7 @@ def check_settings(
     cost_list_of_vectors: list[list[float]] | None = None,
     data_csv: str | None = None,
     data_records: list[dict] | None = None,
+    dataset_id: str | None = None,
     outcome_goal: float | None = None,
     power_goal: float | None = None,
     outcome_goal_intention: str = "maximize",
@@ -933,7 +1014,7 @@ def check_settings(
     """
     p = dict(locals())
     try:
-        data, outcome = _prepare_data(_resolve_data(data_csv, data_records), p)
+        data, outcome = _prepare_data(_resolve_data(data_csv, data_records, dataset_id), p)
         extra = _model_kwargs(p, data)
         extra["include_confidence_set"] = include_confidence_set
         if confidence_set_grid_step_size is not None:
@@ -974,6 +1055,7 @@ def sensitivity(
     cost_list_of_vectors: list[list[float]] | None = None,
     data_csv: str | None = None,
     data_records: list[dict] | None = None,
+    dataset_id: str | None = None,
     outcome_goal: float | None = None,
     power_goal: float | None = None,
     outcome_goal_intention: str = "maximize",
@@ -1009,6 +1091,7 @@ def sensitivity(
     optimization_method: str | None = None,
     optimization_grid_search_step_size: list[float] | None = None,
     prev_recommended_interventions: list[float] | None = None,
+    include_plot: bool = False,
 ) -> Any:
     """Sweep one LAGO input and report how the recommendation moves.
 
@@ -1041,7 +1124,7 @@ def sensitivity(
     """
     p = dict(locals())
     try:
-        data, outcome = _prepare_data(_resolve_data(data_csv, data_records), p)
+        data, outcome = _prepare_data(_resolve_data(data_csv, data_records, dataset_id), p)
         extra = _model_kwargs(p, data)
         with collect_warnings() as warned:
             df = lago.sensitivity(
@@ -1058,7 +1141,10 @@ def sensitivity(
                 quiet=True,
                 **extra,
             )
-        return {"runs": _records(df), "summary": df.attrs.get("summary"), "warnings": warned}
+        out = {"runs": _records(df), "summary": df.attrs.get("summary"), "warnings": warned}
+        if include_plot:
+            _add_plot(out, _bridge.last_result())
+        return out
     except Exception as exc:  # noqa: BLE001 - surface a clean message, not a crash
         return _error(exc, locals().get("warned"))
 
@@ -1078,6 +1164,7 @@ def budget(
     n_grid: int = 25,
     data_csv: str | None = None,
     data_records: list[dict] | None = None,
+    dataset_id: str | None = None,
     outcome_goal_intention: str = "maximize",
     glm_family: str = "default",
     link: str = "default",
@@ -1103,6 +1190,7 @@ def budget(
     main_components: list[str] | None = None,
     optimization_method: str | None = None,
     optimization_grid_search_step_size: list[float] | None = None,
+    include_plot: bool = False,
 ) -> Any:
     """Find the best outcome a budget can buy, and the intervention that buys it.
 
@@ -1123,7 +1211,7 @@ def budget(
     """
     p = dict(locals())
     try:
-        data, outcome = _prepare_data(_resolve_data(data_csv, data_records), p)
+        data, outcome = _prepare_data(_resolve_data(data_csv, data_records, dataset_id), p)
         extra = _model_kwargs(p, data)
         with collect_warnings() as warned:
             res = lago.budget(
@@ -1140,7 +1228,7 @@ def budget(
                 **extra,
             )
         frontier = res.get("frontier")
-        return {
+        out = {
             "budget": _finite(res["budget"]),
             "feasible": bool(res["feasible"]),
             "binding": bool(res["binding"]),
@@ -1154,6 +1242,9 @@ def budget(
             "run_error_code": res.get("run_error_code"),
             "warnings": warned,
         }
+        if include_plot:
+            _add_plot(out, _bridge.last_result())
+        return out
     except Exception as exc:  # noqa: BLE001 - surface a clean message, not a crash
         return _error(exc, locals().get("warned"))
 
@@ -1177,8 +1268,27 @@ def _watch_parent(parent_pid, interval=1.0):
             os._exit(1)
 
 
+def _r_console_to_stderr():
+    """Send what R prints to stderr: stdout carries the MCP messages.
+
+    The worker inherits the server's stdout, so anything R prints there would
+    be read by the client as a broken message.
+    """
+    import sys
+
+    from rpy2.rinterface_lib import callbacks
+
+    def write(text):
+        sys.stderr.write(text)
+        sys.stderr.flush()
+
+    callbacks.consolewrite_print = write
+    callbacks.consolewrite_warnerror = write
+
+
 def _worker_main(conn, parent_pid=None):
     """Run tool calls sent over ``conn`` until the pipe closes."""
+    _r_console_to_stderr()
     if parent_pid is not None:
         import threading
 
@@ -1311,6 +1421,13 @@ def _run_in_worker(fn):
 
     @functools.wraps(fn)
     async def tool(**kwargs):
+        # a dataset the server keeps goes to the worker as its DataFrame
+        if kwargs.get("dataset_id") is not None:
+            try:
+                data = _resolve_data(kwargs.get("data_csv"), kwargs.get("data_records"), kwargs["dataset_id"])
+            except Exception as exc:  # noqa: BLE001 - the same JSON error as every other error
+                return _error_result(_error(exc))
+            kwargs = dict(kwargs, data_csv=None, data_records=data, dataset_id=None)
         call = _Call()
         try:
             out = await anyio.to_thread.run_sync(_WORKER.call, fn.__name__, kwargs, call, abandon_on_cancel=True)
@@ -1325,9 +1442,45 @@ def _run_in_worker(fn):
             out = _sweep_result(out)
         if isinstance(out, dict) and "error" in out:
             return _error_result(_null_goal_hint(out))
+        if isinstance(out, dict) and "_plot_png" in out:
+            return _with_plot(out)
         return out
 
     return tool
+
+
+def _add_plot(out, result):
+    """Put the PNG of a result's plot in ``out``, or a note on why there is none."""
+    png, note = _bridge.plot_png(result)
+    if png:
+        out["_plot_png"] = png
+    else:
+        out["plot_note"] = note
+
+
+def _with_plot(out):
+    """A tool result with its plot as a PNG image beside the JSON."""
+    import base64
+
+    from mcp.types import CallToolResult, ImageContent, TextContent
+
+    out = dict(out)
+    png = out.pop("_plot_png")
+    return CallToolResult(
+        content=[
+            TextContent(type="text", text=json.dumps(out, indent=2)),
+            ImageContent(type="image", data=base64.b64encode(png).decode("ascii"), mimeType="image/png"),
+        ],
+        structuredContent=out,
+    )
+
+
+async def _run_load_data(**kwargs):
+    """load_data as FastMCP runs it: in the server process, which keeps the data."""
+    out = load_data(**kwargs)
+    if isinstance(out, dict) and "error" in out:
+        return _error_result(out)
+    return out
 
 
 def _first_location(exc):
@@ -1353,6 +1506,7 @@ def _validation_message(exc, tool_name):
     return f"the arguments do not fit {tool_name}. " + " ".join(problems)
 
 
+mcp.strict_tool(load_data, functools.wraps(load_data)(_run_load_data))
 for _fn in (describe_data, suggest_settings, check_settings, optimize, sensitivity, budget):
     mcp.strict_tool(_fn, _run_in_worker(_fn))
 
