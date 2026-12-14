@@ -73,7 +73,7 @@ from typing import Any
 
 import anyio
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp import Context, FastMCP
 
 import lago
 from lago import _bridge
@@ -1287,9 +1287,44 @@ def _r_console_to_stderr():
     callbacks.consolewrite_warnerror = write
 
 
+# the progress callback R calls, kept alive here, see _progress_to()
+_PROGRESS_CALLBACK = None
+
+
+def _progress_to(conn):
+    """Point R's progress option at ``conn``, so each run of a sweep is reported.
+
+    lago_sensitivity() and lago_budget() call ``getOption("lago.progress")``
+    after each run, see R/lago_progress.R. The worker sends it up the pipe as
+    a progress message, and the server passes it on to the client.
+    """
+    import math
+
+    import rpy2.rinterface as ri
+    import rpy2.robjects as ro
+
+    @ri.rternalize
+    def report(done, total, message):
+        total_value = float(total[0])
+        conn.send(("progress", float(done[0]), None if math.isnan(total_value) else total_value, str(message[0])))
+        return ri.NULL
+
+    # R keeps only a handle to the Python function, so Python must keep the
+    # function itself alive, or the first call from R crashes the worker
+    global _PROGRESS_CALLBACK
+    _PROGRESS_CALLBACK = report
+    ro.r["options"](**{"lago.progress": report})
+
+
 def _worker_main(conn, parent_pid=None):
-    """Run tool calls sent over ``conn`` until the pipe closes."""
+    """Run tool calls sent over ``conn`` until the pipe closes.
+
+    Each call answers with ``("result", value)``, after any number of
+    ``("progress", done, total, message)`` messages.
+    """
     _r_console_to_stderr()
+    with lago._bridge.r_context():
+        _progress_to(conn)
     if parent_pid is not None:
         import threading
 
@@ -1304,7 +1339,7 @@ def _worker_main(conn, parent_pid=None):
             result = tools[name](**kwargs)
         except Exception as exc:  # noqa: BLE001 - the tools return errors, but never crash the worker
             result = _error(exc)
-        conn.send(result)
+        conn.send(("result", result))
 
 
 class _Call:
@@ -1374,10 +1409,12 @@ class _RWorker:
             if self._running is call:
                 self.stop()
 
-    def call(self, name, kwargs, call=None):
+    def call(self, name, kwargs, call=None, on_progress=None):
         """Run one tool in the worker and wait for its result (blocking).
 
         Returns None, without running, for a call cancelled while it waited.
+        ``on_progress(done, total, message)`` is called for each progress
+        message the worker sends before the result.
         """
         call = call or _Call()
         with self._calls:
@@ -1389,7 +1426,12 @@ class _RWorker:
                 conn = self._conn
             try:
                 conn.send((name, kwargs))
-                return conn.recv()
+                while True:
+                    message = conn.recv()
+                    if message[0] == "result":
+                        return message[1]
+                    if on_progress is not None:
+                        on_progress(*message[1:])
             except (EOFError, OSError):
                 # the process died. Clear it up now, while no other call can
                 # have started a new one.
@@ -1421,7 +1463,7 @@ def _run_in_worker(fn):
     """The tool as FastMCP runs it: the same function, in the R worker."""
 
     @functools.wraps(fn)
-    async def tool(**kwargs):
+    async def tool(ctx: Context = None, **kwargs):
         # a dataset the server keeps goes to the worker as its DataFrame
         if kwargs.get("dataset_id") is not None:
             try:
@@ -1430,8 +1472,22 @@ def _run_in_worker(fn):
                 return _error_result(_error(exc))
             kwargs = dict(kwargs, data_csv=None, data_records=data, dataset_id=None)
         call = _Call()
+
+        def on_progress(done, total, message):
+            # from the thread that waits for the worker, back to the event loop.
+            # A client that asked for no progress gets none, and progress can
+            # never break the call.
+            if ctx is None:
+                return
+            try:
+                anyio.from_thread.run(ctx.report_progress, done, total, message)
+            except Exception:  # noqa: BLE001
+                pass
+
         try:
-            out = await anyio.to_thread.run_sync(_WORKER.call, fn.__name__, kwargs, call, abandon_on_cancel=True)
+            out = await anyio.to_thread.run_sync(
+                _WORKER.call, fn.__name__, kwargs, call, on_progress, abandon_on_cancel=True
+            )
         except anyio.get_cancelled_exc_class():
             # the client cancelled: stop the R work now if it is running, and
             # never start it if it is still waiting
@@ -1447,6 +1503,9 @@ def _run_in_worker(fn):
             return _with_plot(out)
         return out
 
+    # FastMCP passes the request context to a parameter annotated Context. The
+    # tool's own arguments stay those of `fn`.
+    tool.__annotations__ = dict(fn.__annotations__, ctx=Context)
     return tool
 
 
