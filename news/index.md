@@ -14,6 +14,11 @@
   beside the JSON, for clients and models that show or read images. When
   there is nothing to plot, `plot_note` says why.
 
+- `sensitivity` and `budget` in the Python MCP server send progress
+  messages while they run, when the client asks for them with a progress
+  token. `sensitivity` reports “run 3 of 8” with the total, and `budget`
+  reports how many runs its search has done so far.
+
 - The R worker of the Python MCP server now sends what R prints to
   stderr. Before, R output on stdout could break the messages of the MCP
   protocol.
