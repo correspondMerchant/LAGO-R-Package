@@ -455,6 +455,7 @@ lago_sensitivity <- function(object = NULL, ..., parameter, values,
     } else {
       runs[[i]] <- res
     }
+    .lago_progress_tick(i, n)
   }
 
   ok <- !vapply(runs, is.null, logical(1))

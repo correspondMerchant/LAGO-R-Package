@@ -471,7 +471,18 @@ that reads images can look at it. When there is nothing to plot, such as an
 empty confidence set, the result has no image and `plot_note` says why.
 Without `include_plot` the result is JSON only, as before.
 
-These two features are in the Python server and the Docker image. The R-only
+### Progress on slow calls
+
+`sensitivity` and `budget` run the search many times, and can take 5 to 15
+seconds. When the client asks for progress (it sends a `progressToken` with
+the call, as the MCP protocol allows), the server sends a progress message
+after each run. `sensitivity` sends "run 3 of 8" with the total, so the client
+can show how far it is. `budget` does not know in advance how many runs its
+search needs, so it sends "budget search: 5 run(s) done" with no total. A
+client that does not ask gets no progress messages, and the result is the
+same either way.
+
+These three features are in the Python server and the Docker image. The R-only
 server, `LAGOtrials::lago_mcp_server()`, does not have them yet.
 
 ### Install

@@ -283,7 +283,9 @@ Call the tools in the order above: `check_settings` before `optimize`. With
 the Python server or the Docker image, first call `load_data` once and pass its
 `dataset_id` to every later tool instead of the rows, and add
 `include_plot: true` to `optimize`, `sensitivity` or `budget` to get the plot
-as an image. Each
+as an image. These two servers also send progress messages during
+`sensitivity` and `budget` when the client asks for them, so a call of 5 to
+15 seconds is still working: wait for it and do not call it again. Each
 result has a `warnings` list with the warnings of the package, and a `summary`.
 Report them with the numbers. An error result has `code`, `argument` and
 `fix`. JSON has no NaN or Infinity: a goal sent as NaN arrives as null.

@@ -235,6 +235,9 @@ lago_budget <- function(object = NULL, ..., budget, n_grid = 25L,
   run_error_code <- NULL
   # every sweep fits the same outcome model, so they share one fit
   if (open_fit_cache()) on.exit(close_fit_cache(), add = TRUE)
+  # progress counts the runs of all the sweeps together, see R/lago_progress.R
+  progress <- .lago_progress_start_budget()
+  on.exit(.lago_progress_end_budget(progress), add = TRUE)
   sweep <- function(goals) {
     sens_args <- c(
       list(object = object), dots,
