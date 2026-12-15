@@ -34,6 +34,7 @@ LinkingTo: Rcpp
 Suggests:
     ellmer (>= 0.3.0),
     mcptools,
+    nanonext,
     testthat (>= 3.0.0),
     tibble,
     knitr,

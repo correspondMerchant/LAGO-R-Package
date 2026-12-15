@@ -482,8 +482,8 @@ search needs, so it sends "budget search: 5 run(s) done" with no total. A
 client that does not ask gets no progress messages, and the result is the
 same either way.
 
-These three features are in the Python server and the Docker image. The R-only
-server, `LAGOtrials::lago_mcp_server()`, does not have them yet.
+The R-only server, `LAGOtrials::lago_mcp_server()`, has these three features
+too, in the development version of the package.
 
 ### Install
 

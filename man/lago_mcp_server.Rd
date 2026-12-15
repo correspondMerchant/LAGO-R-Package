@@ -40,6 +40,14 @@ With Claude Code, run this in a terminal instead:
 }\if{html}{\out{</div>}}
 
 The server needs the ellmer and mcptools packages.
+
+When the client asks for progress, by sending a progress token with a tool
+call, the server sends progress messages while \code{sensitivity} and \code{budget}
+run: "run 3 of 8" after each run of a sweep, and the number of runs done so
+far for a budget search, whose total is not known in advance. It reads the
+token from the request mcptools holds, so with a version of mcptools that
+holds it in another way, there is no progress, and the results are the
+same.
 }
 \examples{
 \dontrun{

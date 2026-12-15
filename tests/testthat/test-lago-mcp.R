@@ -1,5 +1,7 @@
 # The tools of lago_tools() and the server of lago_mcp_server(). No test
-# starts a real server: mcptools::mcp_server() is mocked.
+# starts a real server: mcptools::mcp_server() is mocked, and the progress
+# test gives a request to the request handler of mcptools, with what it
+# writes to the standard output mocked.
 
 skip_if_not_installed("ellmer")
 skip_if_not_installed("mcptools")
@@ -21,10 +23,10 @@ mcp_args <- list(
 # summary, whose rounded numbers could differ in the last digit
 mcp_core <- function(x) x[setdiff(names(x), c("summary", "warnings"))]
 
-test_that("lago_tools() gives the six tools, each with a description", {
+test_that("lago_tools() gives the seven tools, each with a description", {
   tools <- lago_tools()
   expected <- c(
-    "describe_data", "suggest_settings", "check_settings", "optimize",
+    "load_data", "describe_data", "suggest_settings", "check_settings", "optimize",
     "sensitivity", "budget"
   )
   expect_named(tools, expected)
@@ -32,8 +34,13 @@ test_that("lago_tools() gives the six tools, each with a description", {
   for (t in tools) {
     expect_true(inherits(t, "ellmer::ToolDef"))
     expect_true(nzchar(t@description))
-    expect_match(t@description, "describe_data, suggest_settings, check_settings, then optimize", fixed = TRUE)
+    expect_match(t@description, "load_data, describe_data, suggest_settings, check_settings, then optimize", fixed = TRUE)
     expect_true(all(c("data_csv", "data_records") %in% names(t@arguments@properties)))
+    expect_identical("dataset_id" %in% names(t@arguments@properties), t@name != "load_data")
+    expect_identical(
+      "include_plot" %in% names(t@arguments@properties),
+      t@name %in% c("optimize", "sensitivity", "budget")
+    )
     descriptions <- vapply(t@arguments@properties, function(p) p@description, character(1))
     expect_true(all(nzchar(descriptions)))
   }
@@ -247,4 +254,189 @@ test_that("lago_mcp_server() serves the LAGO tools over stdio, with no session t
   expect_named(called$tools, names(lago_tools()))
   # mcptools flattens nested lists, so the server asks for them as JSON text
   expect_identical(called$tools$optimize@arguments@properties$data_records@type, "string")
+})
+
+test_that("load_data keeps the data, and every tool takes its dataset_id", {
+  tools <- lago_tools()
+  rows <- mcp_rows(mtcars)
+  loaded <- from_json(tools$load_data(data_records = rows))
+  expect_match(loaded$dataset_id, "^ds_[0-9a-f]{12}$")
+  described <- from_json(tools$describe_data(data_records = rows))
+  expect_identical(loaded[names(described)], described)
+  # the same data gives the same id, from rows or from a CSV file
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  utils::write.csv(mtcars, path, row.names = FALSE)
+  expect_identical(from_json(tools$load_data(data_csv = path))$dataset_id, loaded$dataset_id)
+  id <- loaded$dataset_id
+  expect_identical(from_json(tools$describe_data(dataset_id = id)), described)
+  costs <- list(unit_costs = c(4, 6), outcome_goal = 25, include_confidence_set = FALSE)
+  by_id <- from_json(do.call(tools$optimize, c(mcp_args, costs, list(dataset_id = id))))
+  by_rows <- from_json(do.call(tools$optimize, c(mcp_args, costs, list(data_records = rows))))
+  expect_identical(by_id, by_rows)
+  suggested <- from_json(tools$suggest_settings(dataset_id = id, outcome_name = "mpg"))
+  expect_identical(suggested$kind, "lago_suggestion")
+})
+
+test_that("a dataset_id the tools do not keep gives dataset_unknown", {
+  tools <- lago_tools()
+  out <- from_json(tools$describe_data(dataset_id = "ds_000000000000"))
+  expect_identical(out$code, "dataset_unknown")
+  expect_identical(out$argument, "dataset_id")
+  expect_match(out$error, "It keeps: none.", fixed = TRUE)
+  expect_match(out$fix, "load_data", fixed = TRUE)
+  id <- from_json(tools$load_data(data_records = mtcars))$dataset_id
+  expect_match(from_json(tools$describe_data(dataset_id = "ds_x"))$error, paste0("It keeps: ", id, "."), fixed = TRUE)
+  # each call of lago_tools() keeps its own data
+  expect_identical(from_json(lago_tools()$describe_data(dataset_id = id))$code, "dataset_unknown")
+  out <- from_json(tools$describe_data(dataset_id = id, data_records = mtcars))
+  expect_identical(out$code, "data_given_twice")
+  expect_match(out$error, "'dataset_id'", fixed = TRUE)
+  expect_identical(from_json(tools$describe_data(dataset_id = 3))$code, "argument_invalid")
+  expect_match(from_json(tools$describe_data())$error, "'dataset_id', from load_data", fixed = TRUE)
+})
+
+test_that("load_data keeps the 20 data sets used last", {
+  tools <- lago_tools()
+  ids <- vapply(1:21, function(i) {
+    from_json(tools$load_data(data_records = data.frame(y = i, x = 1)))$dataset_id
+  }, character(1))
+  expect_length(unique(ids), 21)
+  expect_identical(from_json(tools$describe_data(dataset_id = ids[1]))$code, "dataset_unknown")
+  # using a data set keeps it longer
+  expect_identical(from_json(tools$describe_data(dataset_id = ids[2]))$n_rows, 1L)
+  tools$load_data(data_records = data.frame(y = 22, x = 1))
+  expect_identical(from_json(tools$describe_data(dataset_id = ids[2]))$n_rows, 1L)
+  expect_identical(from_json(tools$describe_data(dataset_id = ids[3]))$code, "dataset_unknown")
+})
+
+test_that("include_plot returns the plot as a PNG image beside the JSON", {
+  tools <- lago_tools()
+  args <- c(mcp_args, list(
+    data_records = mcp_rows(mtcars), unit_costs = c(4, 6), outcome_goal = 22,
+    confidence_set_grid_step_size = c(1, 1)
+  ))
+  out <- do.call(tools$optimize, c(args, include_plot = TRUE))
+  expect_length(out, 2)
+  expect_true(inherits(out[[1]], "ellmer::ContentText"))
+  expect_true(inherits(out[[2]], "ellmer::ContentImageInline"))
+  expect_identical(out[[2]]@type, "image/png")
+  png <- jsonlite::base64_dec(out[[2]]@data)
+  expect_identical(png[1:4], as.raw(c(0x89, 0x50, 0x4e, 0x47)))
+  plain <- from_json(do.call(tools$optimize, args))
+  expect_identical(from_json(out[[1]]@text), plain)
+  expect_identical(from_json(do.call(tools$optimize, c(args, include_plot = FALSE))), plain)
+  swept <- do.call(tools$sensitivity, c(
+    args[names(args) != "confidence_set_grid_step_size"],
+    list(parameter = "outcome_goal", values = c(21, 22), include_plot = TRUE)
+  ))
+  expect_true(inherits(swept[[2]], "ellmer::ContentImageInline"))
+  bought <- do.call(tools$budget, c(
+    args[!names(args) %in% c("outcome_goal", "confidence_set_grid_step_size")],
+    list(budget = 100, n_grid = 5L, include_plot = TRUE)
+  ))
+  expect_true(inherits(bought[[2]], "ellmer::ContentImageInline"))
+})
+
+test_that("with nothing to plot, include_plot gives plot_note and no image", {
+  tools <- lago_tools()
+  args <- c(mcp_args, list(
+    data_records = mcp_rows(mtcars), unit_costs = c(4, 6), outcome_goal = 22,
+    include_confidence_set = FALSE
+  ))
+  out <- do.call(tools$optimize, c(args, include_plot = TRUE))
+  expect_true(is.character(out))
+  expect_match(from_json(out)$plot_note, "No confidence set to plot", fixed = TRUE)
+  expect_null(from_json(do.call(tools$optimize, args))$plot_note)
+  # a plot that fails gives its error as the note
+  failed <- .lago_plot_png(NULL, draw = function(x) stop("cannot draw this"))
+  expect_identical(failed, list(png = raw(0), note = "cannot draw this"))
+  refused <- from_json(do.call(tools$optimize, c(args, include_plot = "yes")))
+  expect_identical(refused$code, "argument_invalid")
+  expect_identical(refused$argument, "include_plot")
+})
+
+test_that("a plot that draws nothing and says nothing gives the default note", {
+  drawn <- .lago_plot_png(NULL, draw = function(x) invisible(NULL))
+  expect_identical(drawn, list(png = raw(0), note = "There is nothing to plot for this result."))
+  # the warnings of a drawing are dropped
+  drawn <- .lago_plot_png(NULL, draw = function(x) {
+    warning("a drawing warning")
+    graphics::plot.new()
+  })
+  expect_gt(length(drawn$png), 0)
+  expect_identical(drawn$note, "")
+})
+
+test_that("the server sends progress for a tool call with a progress token", {
+  skip_on_cran() # it runs the request handler of mcptools, which is internal
+  mcp <- asNamespace("mcptools")
+  skip_if_not(all(c("handle_message_from_client", "set_server_tools", "the") %in% ls(mcp)))
+  sent <- list()
+  notes <- character(0)
+  local_mocked_bindings(cat_json = function(x) sent[[length(sent) + 1]] <<- x, .package = "mcptools")
+  local_mocked_bindings(.lago_mcp_notify = function(text) notes <<- c(notes, text))
+  state <- mcp$the
+  old <- list(tools = state$server_tools, sessions = state$sessions_enabled)
+  on.exit({
+    state$server_tools <- old$tools
+    state$sessions_enabled <- old$sessions
+  })
+  state$sessions_enabled <- FALSE
+  mcp$set_server_tools(lago_tools(json_text = TRUE), session_tools = FALSE)
+  arguments <- list(
+    data_records = as.character(jsonlite::toJSON(mtcars, digits = I(17))),
+    outcome_name = "mpg", outcome_type = "continuous", glm_family = "gaussian",
+    link = "identity", intervention_components = list("gear", "qsec"),
+    intervention_lower_bounds = list(3, 14), intervention_upper_bounds = list(5, 23),
+    unit_costs = list(4, 6), outcome_goal = 22, parameter = "outcome_goal",
+    values = list(21, 22, 23), include_plot = TRUE
+  )
+  call <- function(name, arguments, meta = NULL) {
+    params <- list(name = name, arguments = arguments)
+    if (!is.null(meta)) params[["_meta"]] <- meta
+    request <- list(jsonrpc = "2.0", id = 7, method = "tools/call", params = params)
+    mcp$handle_message_from_client(as.character(jsonlite::toJSON(request, auto_unbox = TRUE, digits = NA)))
+    sent[[length(sent)]]$result
+  }
+  result <- call("sensitivity", arguments, list(progressToken = "tok-1"))
+  expect_false(result$isError)
+  expect_identical(vapply(result$content, function(b) b$type, character(1)), c("text", "image"))
+  expect_identical(result$content[[2]]$mimeType, "image/png")
+  progress <- lapply(notes, from_json)
+  expect_identical(unique(vapply(progress, function(p) p$method, character(1))), "notifications/progress")
+  expect_identical(vapply(progress, function(p) p$params$progressToken, character(1)), rep("tok-1", 3))
+  expect_identical(vapply(progress, function(p) p$params$progress, numeric(1)), c(1, 2, 3))
+  expect_identical(vapply(progress, function(p) p$params$total, numeric(1)), c(3, 3, 3))
+  expect_identical(progress[[3]]$params$message, "run 3 of 3")
+  # a budget search has no total, and a numeric token is kept as a number
+  notes <- character(0)
+  budget_args <- arguments[!names(arguments) %in% c("outcome_goal", "parameter", "values", "include_plot")]
+  result <- call("budget", c(budget_args, list(budget = 100, n_grid = 3L)), list(progressToken = 5))
+  expect_false(result$isError)
+  progress <- lapply(notes, from_json)
+  expect_gt(length(progress), 3)
+  expect_identical(progress[[1]]$params$progressToken, 5L)
+  expect_null(progress[[1]]$params$total)
+  expect_identical(progress[[1]]$params$message, "budget search: 1 run(s) done")
+  # no token, no progress, and the option is put back
+  notes <- character(0)
+  call("sensitivity", arguments[names(arguments) != "include_plot"])
+  expect_length(notes, 0)
+  call("sensitivity", arguments[names(arguments) != "include_plot"], list(other = 1))
+  expect_length(notes, 0)
+  expect_null(getOption("lago.progress"))
+})
+
+test_that("a tool called outside an MCP server sends no progress", {
+  local_mocked_bindings(.lago_mcp_notify = function(text) stop("no progress expected"))
+  out <- from_json(do.call(lago_tools()$sensitivity, c(mcp_args, list(
+    data_records = mcp_rows(mtcars), unit_costs = c(4, 6), outcome_goal = 22,
+    parameter = "outcome_goal", values = c(21, 22)
+  ))))
+  expect_identical(out$kind, "lago_sensitivity")
+  expect_identical(
+    from_json(.lago_mcp_progress_json("t", 2, NA_real_, "m"))$params,
+    list(progressToken = "t", progress = 2L, message = "m")
+  )
 })
