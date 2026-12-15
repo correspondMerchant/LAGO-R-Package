@@ -122,11 +122,11 @@ set of tools in three ways. Each runs over stdio and opens no port.
   client config.
 * **From Python:** the server in the Python package, described below.
 
-The Python server and the Docker image also have a `load_data` tool, which
-keeps a dataset and returns a `dataset_id` to pass instead of the rows, and an
-`include_plot` argument, which returns the plot of a result as an image.
-They also send progress messages during `sensitivity` and `budget`, when the
-client asks for them, so a slow call shows that it is still working.
+Each server has a `load_data` tool, which keeps a dataset and returns a
+`dataset_id` to pass instead of the rows, and an `include_plot` argument,
+which returns the plot of a result as an image. Each also sends progress
+messages during `sensitivity` and `budget`, when the client asks for them, so
+a slow call shows that it is still working.
 
 ## From Python, and the MCP server
 

@@ -6,6 +6,8 @@
 
 * `sensitivity` and `budget` in the Python MCP server send progress messages while they run, when the client asks for them with a progress token. `sensitivity` reports "run 3 of 8" with the total, and `budget` reports how many runs its search has done so far.
 
+* The R-only MCP server, `lago_mcp_server()`, and the tools of `lago_tools()` now have what the Python server has: a `load_data` tool and a `dataset_id` argument for every other tool, an `include_plot` argument for `optimize`, `sensitivity` and `budget` that returns the plot as a PNG image, and progress messages during `sensitivity` and `budget` when the client asks for them.
+
 * The R worker of the Python MCP server now sends what R prints to stderr. Before, R output on stdout could break the messages of the MCP protocol.
 
 * The agent skill in `skills/lagotrials/` (version 3) now gives the recommended order of calls, `lago_suggest_settings()`, then `lago_check_settings()`, then `lago_optimization()`, shows how to act on error codes, and describes the JSON results, the summary in plain words, and the three ways to serve the package to an MCP client. It says which functions are only in the development version.

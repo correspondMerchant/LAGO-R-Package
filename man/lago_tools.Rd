@@ -27,6 +27,8 @@ with \code{\link[ellmer:tool]{ellmer::tool()}}. Register them with a chat, as in
 \details{
 The tools are, in the order an agent should call them:
 \itemize{
+\item \code{load_data}: keeps the data, and gives a \code{dataset_id} the other tools
+take in place of the rows, so an agent sends the rows once.
 \item \code{describe_data}: the columns of the data, with their types and ranges.
 \item \code{suggest_settings}: starting arguments read from the data, as
 \code{\link[=lago_suggest_settings]{lago_suggest_settings()}} gives them.
@@ -38,8 +40,11 @@ The tools are, in the order an agent should call them:
 \item \code{budget}: the best outcome a budget can buy, as \code{\link[=lago_budget]{lago_budget()}} gives it.
 }
 
-Each tool takes the data as \code{data_csv}, the path of a CSV file, or as
-\code{data_records}, a list of row objects. The model tools take the common
+Each tool takes the data as \code{data_csv}, the path of a CSV file, as
+\code{data_records}, a list of row objects, or as \code{dataset_id}, the id
+\code{load_data} gave. The tools of one call of \code{lago_tools()} share the data
+\code{load_data} keeps, the 20 data sets used last, while the R session runs.
+An id they do not keep gives the error code \code{dataset_unknown}. The model tools take the common
 arguments of \code{\link[=lago_optimization]{lago_optimization()}}: the outcome, the components and their
 bounds, the costs as \code{cost_list_of_vectors} or \code{unit_costs}, the goals and
 their intention, the family and link, center and time effects, the center
@@ -53,6 +58,13 @@ JSON object with \code{error} (the message), \code{code} (from \code{\link[=lago
 \code{argument} (the argument to change), \code{fix} (one sentence on how to fix it)
 and \code{warnings}. \code{code}, \code{argument} and \code{fix} are \code{null} for an error that
 has none.
+
+\code{optimize}, \code{sensitivity} and \code{budget} also take \code{include_plot}. When it is
+true, the tool returns a list of two \code{\link[ellmer:ContentText]{ellmer::ContentText()}} and
+\code{\link[ellmer:ContentImageInline]{ellmer::ContentImageInline()}} objects instead: the JSON text, and the
+plot of the result as a PNG image, which an MCP client gets as an image.
+When there is nothing to plot, such as an empty confidence set, the tool
+returns the JSON text alone, and its \code{plot_note} says why.
 
 A tool object can be called as a function, with the arguments of the tool,
 as in \code{lago_tools()$describe_data(data_records = rows)}.

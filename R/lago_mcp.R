@@ -12,6 +12,8 @@
 #' `python/` folder of the source, so an agent reads both the same way.
 #'
 #' The tools are, in the order an agent should call them:
+#' * `load_data`: keeps the data, and gives a `dataset_id` the other tools
+#'   take in place of the rows, so an agent sends the rows once.
 #' * `describe_data`: the columns of the data, with their types and ranges.
 #' * `suggest_settings`: starting arguments read from the data, as
 #'   [lago_suggest_settings()] gives them.
@@ -22,8 +24,11 @@
 #'   [lago_sensitivity()] gives it.
 #' * `budget`: the best outcome a budget can buy, as [lago_budget()] gives it.
 #'
-#' Each tool takes the data as `data_csv`, the path of a CSV file, or as
-#' `data_records`, a list of row objects. The model tools take the common
+#' Each tool takes the data as `data_csv`, the path of a CSV file, as
+#' `data_records`, a list of row objects, or as `dataset_id`, the id
+#' `load_data` gave. The tools of one call of `lago_tools()` share the data
+#' `load_data` keeps, the 20 data sets used last, while the R session runs.
+#' An id they do not keep gives the error code `dataset_unknown`. The model tools take the common
 #' arguments of [lago_optimization()]: the outcome, the components and their
 #' bounds, the costs as `cost_list_of_vectors` or `unit_costs`, the goals and
 #' their intention, the family and link, center and time effects, the center
@@ -37,6 +42,13 @@
 #' `argument` (the argument to change), `fix` (one sentence on how to fix it)
 #' and `warnings`. `code`, `argument` and `fix` are `null` for an error that
 #' has none.
+#'
+#' `optimize`, `sensitivity` and `budget` also take `include_plot`. When it is
+#' true, the tool returns a list of two [ellmer::ContentText()] and
+#' [ellmer::ContentImageInline()] objects instead: the JSON text, and the
+#' plot of the result as a PNG image, which an MCP client gets as an image.
+#' When there is nothing to plot, such as an empty confidence set, the tool
+#' returns the JSON text alone, and its `plot_note` says why.
 #'
 #' A tool object can be called as a function, with the arguments of the tool,
 #' as in `lago_tools()$describe_data(data_records = rows)`.
@@ -68,7 +80,9 @@ lago_tools <- function(json_text = FALSE) {
     )
   }
   types <- .lago_mcp_types(json_text)
-  data_args <- c("data_csv", "data_records")
+  # the datasets load_data keeps, for the tools of this call only
+  store <- .lago_mcp_store()
+  data_args <- c("data_csv", "data_records", "dataset_id")
   model_args <- c(
     data_args, "outcome_name", "outcome_type", "intervention_components",
     "intervention_lower_bounds", "intervention_upper_bounds",
@@ -86,6 +100,7 @@ lago_tools <- function(json_text = FALSE) {
     "include_confidence_set", "confidence_set_alpha",
     "confidence_set_grid_step_size"
   )
+  plot_args <- "include_plot"
   suggest_types <- types[c(data_args, "outcome_name")]
   suggest_types$outcome_type <- ellmer::type_enum(c("binary", "continuous"),
     "The type of the outcome. Leave it out to read it from the data.",
@@ -96,34 +111,41 @@ lago_tools <- function(json_text = FALSE) {
     required = FALSE
   )
   list(
+    load_data = .lago_mcp_tool(
+      "load_data", .lago_mcp_load_text, types[c("data_csv", "data_records")],
+      function(args) {
+        data <- .lago_mcp_data(args, store)
+        c(list(dataset_id = .lago_mcp_keep(store, data)), .lago_mcp_describe(data))
+      }
+    ),
     describe_data = .lago_mcp_tool(
       "describe_data", .lago_mcp_describe_text, types[data_args],
-      function(args) .lago_mcp_describe(.lago_mcp_data(args))
+      function(args) .lago_mcp_describe(.lago_mcp_data(args, store))
     ),
     suggest_settings = .lago_mcp_tool(
       "suggest_settings", .lago_mcp_suggest_text, suggest_types,
-      function(args) lago_as_list(do.call(lago_suggest_settings, .lago_mcp_args(args)))
+      function(args) lago_as_list(do.call(lago_suggest_settings, .lago_mcp_args(args, store)))
     ),
     check_settings = .lago_mcp_tool(
       "check_settings", .lago_mcp_check_text, types[c(model_args, goal_args, set_args, "fit_model")],
-      function(args) lago_as_list(do.call(lago_check_settings, .lago_mcp_args(args)))
+      function(args) lago_as_list(do.call(lago_check_settings, .lago_mcp_args(args, store)))
     ),
     optimize = .lago_mcp_tool(
-      "optimize", .lago_mcp_optimize_text, types[c(model_args, goal_args, set_args)],
+      "optimize", .lago_mcp_optimize_text, types[c(model_args, goal_args, set_args, plot_args)],
       function(args) {
-        lago_as_list(do.call(lago_optimization, c(.lago_mcp_args(args), quiet = TRUE)))
+        .lago_mcp_result(do.call(lago_optimization, c(.lago_mcp_args(args, store), quiet = TRUE)), args)
       }
     ),
     sensitivity = .lago_mcp_tool(
-      "sensitivity", .lago_mcp_sensitivity_text, types[c(model_args, goal_args, "parameter", "values")],
+      "sensitivity", .lago_mcp_sensitivity_text, types[c(model_args, goal_args, "parameter", "values", plot_args)],
       function(args) {
-        lago_as_list(do.call(lago_sensitivity, c(.lago_mcp_args(args), quiet = TRUE)))
+        .lago_mcp_result(do.call(lago_sensitivity, c(.lago_mcp_args(args, store), quiet = TRUE)), args)
       }
     ),
     budget = .lago_mcp_tool(
-      "budget", .lago_mcp_budget_text, types[c(model_args, "budget", "n_grid")],
+      "budget", .lago_mcp_budget_text, types[c(model_args, "budget", "n_grid", plot_args)],
       function(args) {
-        lago_as_list(do.call(lago_budget, c(.lago_mcp_args(args), quiet = TRUE)))
+        .lago_mcp_result(do.call(lago_budget, c(.lago_mcp_args(args, store), quiet = TRUE)), args)
       }
     )
   )
@@ -161,6 +183,14 @@ lago_tools <- function(json_text = FALSE) {
 #' ```
 #'
 #' The server needs the ellmer and mcptools packages.
+#'
+#' When the client asks for progress, by sending a progress token with a tool
+#' call, the server sends progress messages while `sensitivity` and `budget`
+#' run: "run 3 of 8" after each run of a sweep, and the number of runs done so
+#' far for a budget search, whose total is not known in advance. It reads the
+#' token from the request mcptools holds, so with a version of mcptools that
+#' holds it in another way, there is no progress, and the results are the
+#' same.
 #'
 #' @return It does not return while the server runs. It is called for its
 #'   side effect.
@@ -221,6 +251,13 @@ lago_mcp_server <- function() {
 # with the warnings it gave
 .lago_mcp_call <- function(run) {
   warned <- character(0)
+  token <- .lago_mcp_progress_token()
+  if (!is.null(token)) {
+    old <- options(lago.progress = function(done, total, message) {
+      .lago_mcp_notify(.lago_mcp_progress_json(token, done, total, message))
+    })
+    on.exit(options(old), add = TRUE)
+  }
   out <- tryCatch(
     {
       # anything printed would mix with the messages of a stdio server
@@ -244,14 +281,174 @@ lago_mcp_server <- function() {
       )
     }
   )
-  .lago_json_text(out)
+  png <- attr(out, "lago_png")
+  attr(out, "lago_png") <- NULL
+  json <- .lago_json_text(out)
+  if (is.null(png)) return(json)
+  # mcptools sends these as a text block and an image block
+  list(
+    ellmer::ContentText(json),
+    ellmer::ContentImageInline(type = "image/png", data = jsonlite::base64_enc(png))
+  )
+}
+
+# the result of a model tool as a list, with its plot when include_plot is
+# true: the PNG in the attribute lago_png, or plot_note when there is none
+.lago_mcp_result <- function(result, args) {
+  value <- lago_as_list(result)
+  plot <- args$include_plot
+  if (!is.null(plot) && !isTRUE(plot) && !isFALSE(plot)) {
+    lago_abort("argument_invalid",
+      "'include_plot' must be true or false.",
+      argument = "include_plot",
+      fix = "Set include_plot to true or false."
+    )
+  }
+  if (isTRUE(plot)) {
+    drawn <- .lago_plot_png(result)
+    if (length(drawn$png) > 0) {
+      attr(value, "lago_png") <- drawn$png
+    } else {
+      value$plot_note <- drawn$note
+    }
+  }
+  value
+}
+
+# the plot() of a LAGO result as PNG bytes, and a note on why there is none
+# when it draws nothing, such as for an empty confidence set. The device is
+# opened first, so a plot drawn with base graphics lands in the file too. The
+# warnings of the drawing are about the picture, not the result, so they are
+# dropped. draw is plot(), and a test can give another.
+.lago_plot_png <- function(result, width = 7, height = 5, dpi = 100, draw = plot) {
+  path <- tempfile(fileext = ".png")
+  on.exit(unlink(path))
+  note <- character(0)
+  # whether the drawing started a page, with base graphics or grid (ggplot).
+  # On Windows the PNG device writes a blank file even when nothing is drawn,
+  # so the file alone does not tell.
+  started <- FALSE
+  mark <- function(...) started <<- TRUE
+  hooks <- list(plot.new = getHook("plot.new"), grid.newpage = getHook("grid.newpage"))
+  on.exit(for (name in names(hooks)) setHook(name, hooks[[name]], "replace"), add = TRUE)
+  setHook("plot.new", mark)
+  setHook("grid.newpage", mark)
+  grDevices::png(path, width = width * dpi, height = height * dpi, res = dpi)
+  failed <- tryCatch(
+    {
+      withCallingHandlers(
+        {
+          p <- draw(result)
+          if (inherits(p, "ggplot")) print(p)
+        },
+        message = function(m) {
+          note <<- c(note, trimws(conditionMessage(m)))
+          invokeRestart("muffleMessage")
+        },
+        warning = function(w) invokeRestart("muffleWarning")
+      )
+      NULL
+    },
+    error = function(e) conditionMessage(e),
+    finally = grDevices::dev.off()
+  )
+  png <- if (is.null(failed) && started && file.exists(path)) readBin(path, "raw", file.info(path)$size) else raw(0)
+  if (length(png) > 0) return(list(png = png, note = ""))
+  note <- paste(c(note, failed), collapse = " ")
+  list(png = raw(0), note = if (nzchar(note)) note else "There is nothing to plot for this result.")
+}
+
+# the progress token of the MCP tool call that runs now, or NULL. mcptools
+# gives a tool its arguments only, so the token is read from the request
+# mcptools holds while it runs the tool. When it cannot be found, there is
+# simply no progress.
+.lago_mcp_progress_token <- function() {
+  if (!isNamespaceLoaded("mcptools") || length(.lago_missing_packages("nanonext")) > 0) {
+    return(NULL)
+  }
+  ns <- asNamespace("mcptools")
+  for (i in rev(seq_len(sys.nframe()))) {
+    if (!identical(environment(sys.function(i)), ns)) next
+    request <- get0("data", envir = sys.frame(i), inherits = FALSE)
+    if (is.list(request) && identical(request$method, "tools/call")) {
+      token <- request$params[["_meta"]]$progressToken
+      if ((is.character(token) || is.numeric(token)) && length(token) == 1) return(token)
+      return(NULL)
+    }
+  }
+  NULL
+}
+
+# the JSON-RPC progress notification for one update
+.lago_mcp_progress_json <- function(token, done, total, message) {
+  params <- list(progressToken = token, progress = done)
+  if (!is.na(total)) params$total <- total
+  params$message <- message
+  as.character(jsonlite::toJSON(
+    list(jsonrpc = "2.0", method = "notifications/progress", params = params),
+    auto_unbox = TRUE, digits = NA
+  ))
+}
+
+# write a message to the client, on the standard output mcptools writes to.
+# It is not affected by capture.output(), which keeps R's own printing out of
+# the protocol. A test would write to its own output, so tests mock it.
+.lago_mcp_notify <- function(text) {
+  nanonext::write_stdout(text) # nocov
+}
+
+# a place to keep the datasets of load_data, by id
+.lago_mcp_store <- function() {
+  store <- new.env(parent = emptyenv())
+  store$data <- list()
+  store
+}
+
+.lago_mcp_max_datasets <- 20L
+
+# keep a data frame in the store and give its id, which is the same for the
+# same data. The oldest goes when there would be more than
+# .lago_mcp_max_datasets.
+.lago_mcp_keep <- function(store, data) {
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  utils::write.csv(data, path, row.names = FALSE)
+  id <- paste0("ds_", substr(unname(tools::md5sum(path)), 1, 12))
+  store$data[[id]] <- NULL
+  store$data[[id]] <- data
+  while (length(store$data) > .lago_mcp_max_datasets) store$data[[1]] <- NULL
+  id
+}
+
+# the data frame kept under an id, or a dataset_unknown error that names the
+# ids kept
+.lago_mcp_kept <- function(store, id) {
+  if (!is.character(id) || length(id) != 1 || is.na(id)) {
+    lago_abort("argument_invalid",
+      "'dataset_id' must be the text load_data returned, such as \"ds_3f2a9c1b7e04\".",
+      argument = "dataset_id",
+      fix = "Give the dataset_id load_data returned."
+    )
+  }
+  if (is.null(store) || !id %in% names(store$data)) {
+    kept <- if (is.null(store) || length(store$data) == 0) "none" else paste(names(store$data), collapse = ", ")
+    lago_abort("dataset_unknown",
+      paste0("'dataset_id' \"", id, "\" is not a dataset this server keeps. It keeps: ", kept, "."),
+      argument = "dataset_id",
+      fix = "Call load_data again and use the dataset_id it returns."
+    )
+  }
+  data <- store$data[[id]]
+  store$data[[id]] <- NULL
+  store$data[[id]] <- data
+  data
 }
 
 # the arguments of a LAGO function from the arguments of a tool: the data as
 # a data frame, the costs as a list of vectors, and every other list as a
 # vector, as JSON gives them
-.lago_mcp_args <- function(args) {
-  data <- .lago_mcp_data(args)
+.lago_mcp_args <- function(args, store = NULL) {
+  data <- .lago_mcp_data(args, store)
   if (!is.null(args$cost_list_of_vectors) && !is.null(args$unit_costs)) {
     lago_abort("costs_given_twice",
       "Give exactly one of 'cost_list_of_vectors' or 'unit_costs', not both.",
@@ -261,30 +458,36 @@ lago_mcp_server <- function() {
   }
   args$data_csv <- NULL
   args$data_records <- NULL
+  args$dataset_id <- NULL
+  args$include_plot <- NULL
   costs <- .lago_mcp_cost_list(args$cost_list_of_vectors)
   args <- lapply(args, function(x) if (is.list(x)) unlist(x) else x)
   args$cost_list_of_vectors <- costs
   c(list(data = data), args)
 }
 
-# the data of a tool call, from exactly one of data_csv and data_records
-.lago_mcp_data <- function(args) {
+# the data of a tool call, from exactly one of data_csv, data_records and
+# dataset_id, which names a data frame in the store of load_data
+.lago_mcp_data <- function(args, store = NULL) {
   csv <- args$data_csv
   records <- args$data_records
-  if (is.null(csv) && is.null(records)) {
+  id <- args$dataset_id
+  given <- !c(is.null(csv), is.null(records), is.null(id))
+  if (!any(given)) {
     lago_abort("data_null",
-      "Give the data as one of 'data_csv', the path of a CSV file, or 'data_records', a list of row objects. Neither was given.",
+      "Give the data as one of 'dataset_id', from load_data, 'data_csv', the path of a CSV file, or 'data_records', a list of row objects. None was given.",
       argument = "data_records",
-      fix = "Give data_records, a list of row objects, or data_csv, the path of a CSV file."
+      fix = "Give dataset_id from load_data, data_records, a list of row objects, or data_csv, the path of a CSV file."
     )
   }
-  if (!is.null(csv) && !is.null(records)) {
+  if (sum(given) > 1) {
     lago_abort("data_given_twice",
-      "Give exactly one of 'data_csv' or 'data_records', not both.",
+      "Give exactly one of 'data_csv', 'data_records' or 'dataset_id', not more.",
       argument = "data_csv",
-      fix = "Drop one of data_csv and data_records."
+      fix = "Keep one of data_csv, data_records and dataset_id, and drop the others."
     )
   }
+  if (!is.null(id)) return(.lago_mcp_kept(store, id))
   if (!is.null(csv)) {
     if (!is.character(csv) || length(csv) != 1 || is.na(csv) || !file.exists(csv) || dir.exists(csv)) {
       lago_abort("data_csv_unreadable",
@@ -407,6 +610,14 @@ lago_mcp_server <- function() {
         paste("The data as a list of row objects, one per patient, such as [{\"y\": 1, \"x\": 2.5}].", records_text)
       )
     },
+    dataset_id = ellmer::type_string(paste(
+      "The id load_data returned for the data. Give it in place of data_csv or",
+      "data_records, so the rows are sent once."
+    ), required = FALSE),
+    include_plot = flag(paste(
+      "Whether to also return the plot of the result as a PNG image beside the",
+      "JSON. Default false. When there is nothing to plot, plot_note says why."
+    )),
     outcome_name = ellmer::type_string("The name of the outcome column."),
     outcome_type = ellmer::type_enum(c("binary", "continuous"), "The type of the outcome."),
     intervention_components = ellmer::type_array(
@@ -512,11 +723,19 @@ lago_mcp_server <- function() {
 }
 
 .lago_mcp_common_text <- paste(
-  "Call the tools in this order: describe_data, suggest_settings,",
-  "check_settings, then optimize. Give the data as exactly one of data_csv",
-  "and data_records. When the inputs have a problem, the tool returns a JSON",
+  "Call the tools in this order: load_data, describe_data, suggest_settings,",
+  "check_settings, then optimize. Give the data as exactly one of dataset_id",
+  "(from load_data), data_csv and data_records. When the inputs have a problem, the tool returns a JSON",
   "object with error, code, argument, fix and warnings instead of a result.",
   "Act on code and fix."
+)
+
+.lago_mcp_load_text <- paste(
+  "Load a data set once, and get a dataset_id to give the other tools in",
+  "place of the data, so the rows are sent once. Loading the same data again",
+  "gives the same id. The server keeps the 20 data sets used last. It returns",
+  "JSON with dataset_id, and n_rows, columns and warnings as describe_data",
+  "gives them."
 )
 
 .lago_mcp_describe_text <- paste(
