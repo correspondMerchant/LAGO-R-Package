@@ -435,6 +435,10 @@ test_that("a tool called outside an MCP server sends no progress", {
     parameter = "outcome_goal", values = c(21, 22)
   ))))
   expect_identical(out$kind, "lago_sensitivity")
+  # without nanonext, there is no progress
+  loadNamespace("mcptools")
+  local_mocked_bindings(.lago_missing_packages = function(pkgs) pkgs)
+  expect_null(.lago_mcp_progress_token())
   expect_identical(
     from_json(.lago_mcp_progress_json("t", 2, NA_real_, "m"))$params,
     list(progressToken = "t", progress = 2L, message = "m")

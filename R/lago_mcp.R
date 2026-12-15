@@ -324,8 +324,7 @@ lago_mcp_server <- function() {
   path <- tempfile(fileext = ".png")
   on.exit(unlink(path))
   note <- character(0)
-  type <- if (isTRUE(capabilities("cairo"))) "cairo" else getOption("bitmapType")
-  grDevices::png(path, width = width * dpi, height = height * dpi, res = dpi, type = type)
+  grDevices::png(path, width = width * dpi, height = height * dpi, res = dpi)
   failed <- tryCatch(
     {
       withCallingHandlers(
@@ -355,7 +354,7 @@ lago_mcp_server <- function() {
 # mcptools holds while it runs the tool. When it cannot be found, there is
 # simply no progress.
 .lago_mcp_progress_token <- function() {
-  if (!"mcptools" %in% loadedNamespaces() || !requireNamespace("nanonext", quietly = TRUE)) {
+  if (!isNamespaceLoaded("mcptools") || length(.lago_missing_packages("nanonext")) > 0) {
     return(NULL)
   }
   ns <- asNamespace("mcptools")
@@ -384,9 +383,9 @@ lago_mcp_server <- function() {
 
 # write a message to the client, on the standard output mcptools writes to.
 # It is not affected by capture.output(), which keeps R's own printing out of
-# the protocol.
+# the protocol. A test would write to its own output, so tests mock it.
 .lago_mcp_notify <- function(text) {
-  nanonext::write_stdout(text)
+  nanonext::write_stdout(text) # nocov
 }
 
 # a place to keep the datasets of load_data, by id
