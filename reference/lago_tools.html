@@ -89,7 +89,9 @@ way, and <code>json_text</code> only changes what the tool asks for.</p></dd>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The tools are, in the order an agent should call them:</p><ul><li><p><code>describe_data</code>: the columns of the data, with their types and ranges.</p></li>
+    <p>The tools are, in the order an agent should call them:</p><ul><li><p><code>load_data</code>: keeps the data, and gives a <code>dataset_id</code> the other tools
+take in place of the rows, so an agent sends the rows once.</p></li>
+<li><p><code>describe_data</code>: the columns of the data, with their types and ranges.</p></li>
 <li><p><code>suggest_settings</code>: starting arguments read from the data, as
 <code><a href="lago_suggest_settings.html">lago_suggest_settings()</a></code> gives them.</p></li>
 <li><p><code>check_settings</code>: a fast check of the arguments of <code>optimize</code>, as
@@ -98,8 +100,11 @@ way, and <code>json_text</code> only changes what the tool asks for.</p></dd>
 <li><p><code>sensitivity</code>: how the recommendation moves when one input changes, as
 <code><a href="lago_sensitivity.html">lago_sensitivity()</a></code> gives it.</p></li>
 <li><p><code>budget</code>: the best outcome a budget can buy, as <code><a href="lago_budget.html">lago_budget()</a></code> gives it.</p></li>
-</ul><p>Each tool takes the data as <code>data_csv</code>, the path of a CSV file, or as
-<code>data_records</code>, a list of row objects. The model tools take the common
+</ul><p>Each tool takes the data as <code>data_csv</code>, the path of a CSV file, as
+<code>data_records</code>, a list of row objects, or as <code>dataset_id</code>, the id
+<code>load_data</code> gave. The tools of one call of <code>lago_tools()</code> share the data
+<code>load_data</code> keeps, the 20 data sets used last, while the R session runs.
+An id they do not keep gives the error code <code>dataset_unknown</code>. The model tools take the common
 arguments of <code><a href="lago_optimization.html">lago_optimization()</a></code>: the outcome, the components and their
 bounds, the costs as <code>cost_list_of_vectors</code> or <code>unit_costs</code>, the goals and
 their intention, the family and link, center and time effects, the center
@@ -112,6 +117,12 @@ JSON object with <code>error</code> (the message), <code>code</code> (from <code
 <code>argument</code> (the argument to change), <code>fix</code> (one sentence on how to fix it)
 and <code>warnings</code>. <code>code</code>, <code>argument</code> and <code>fix</code> are <code>null</code> for an error that
 has none.</p>
+<p><code>optimize</code>, <code>sensitivity</code> and <code>budget</code> also take <code>include_plot</code>. When it is
+true, the tool returns a list of two <code><a href="https://ellmer.tidyverse.org/reference/Content.html" class="external-link">ellmer::ContentText()</a></code> and
+<code><a href="https://ellmer.tidyverse.org/reference/Content.html" class="external-link">ellmer::ContentImageInline()</a></code> objects instead: the JSON text, and the
+plot of the result as a PNG image, which an MCP client gets as an image.
+When there is nothing to plot, such as an empty confidence set, the tool
+returns the JSON text alone, and its <code>plot_note</code> says why.</p>
 <p>A tool object can be called as a function, with the arguments of the tool,
 as in <code>lago_tools()$describe_data(data_records = rows)</code>.</p>
     </div>
@@ -129,8 +140,8 @@ as in <code>lago_tools()$describe_data(data_records = rows)</code>.</p>
 <span class="r-in"><span>  <span class="va">rows</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">rows</span>, <span class="va">as.list</span><span class="op">)</span></span></span>
 <span class="r-in"><span>  <span class="va">tools</span><span class="op">$</span><span class="fu">describe_data</span><span class="op">(</span>data_records <span class="op">=</span> <span class="va">rows</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "describe_data"    "suggest_settings" "check_settings"   "optimize"        </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [5] "sensitivity"      "budget"          </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "load_data"        "describe_data"    "suggest_settings" "check_settings"  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [5] "optimize"         "sensitivity"      "budget"          </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> {"n_rows":5,"columns":[{"name":"mpg","type":"numeric","n_missing":0,"n_distinct":4,"binary":false,"min":18.699999999999999,"max":22.800000000000001},{"name":"gear","type":"numeric","n_missing":0,"n_distinct":2,"binary":false,"min":3,"max":4}],"warnings":[]} </span>
 </code></pre></div>
     </div>

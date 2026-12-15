@@ -38,6 +38,9 @@ definitions, one per tool.
 
 The tools are, in the order an agent should call them:
 
+- `load_data`: keeps the data, and gives a `dataset_id` the other tools
+  take in place of the rows, so an agent sends the rows once.
+
 - `describe_data`: the columns of the data, with their types and ranges.
 
 - `suggest_settings`: starting arguments read from the data, as
@@ -60,9 +63,12 @@ The tools are, in the order an agent should call them:
   [`lago_budget()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_budget.md)
   gives it.
 
-Each tool takes the data as `data_csv`, the path of a CSV file, or as
-`data_records`, a list of row objects. The model tools take the common
-arguments of
+Each tool takes the data as `data_csv`, the path of a CSV file, as
+`data_records`, a list of row objects, or as `dataset_id`, the id
+`load_data` gave. The tools of one call of `lago_tools()` share the data
+`load_data` keeps, the 20 data sets used last, while the R session runs.
+An id they do not keep gives the error code `dataset_unknown`. The model
+tools take the common arguments of
 [`lago_optimization()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_optimization.md):
 the outcome, the components and their bounds, the costs as
 `cost_list_of_vectors` or `unit_costs`, the goals and their intention,
@@ -79,6 +85,16 @@ fail: it returns a JSON object with `error` (the message), `code` (from
 `argument` (the argument to change), `fix` (one sentence on how to fix
 it) and `warnings`. `code`, `argument` and `fix` are `null` for an error
 that has none.
+
+`optimize`, `sensitivity` and `budget` also take `include_plot`. When it
+is true, the tool returns a list of two
+[`ellmer::ContentText()`](https://ellmer.tidyverse.org/reference/Content.html)
+and
+[`ellmer::ContentImageInline()`](https://ellmer.tidyverse.org/reference/Content.html)
+objects instead: the JSON text, and the plot of the result as a PNG
+image, which an MCP client gets as an image. When there is nothing to
+plot, such as an empty confidence set, the tool returns the JSON text
+alone, and its `plot_note` says why.
 
 A tool object can be called as a function, with the arguments of the
 tool, as in `lago_tools()$describe_data(data_records = rows)`.
@@ -98,7 +114,7 @@ if (requireNamespace("ellmer", quietly = TRUE)) {
   rows <- lapply(rows, as.list)
   tools$describe_data(data_records = rows)
 }
-#> [1] "describe_data"    "suggest_settings" "check_settings"   "optimize"        
-#> [5] "sensitivity"      "budget"          
+#> [1] "load_data"        "describe_data"    "suggest_settings" "check_settings"  
+#> [5] "optimize"         "sensitivity"      "budget"          
 #> {"n_rows":5,"columns":[{"name":"mpg","type":"numeric","n_missing":0,"n_distinct":4,"binary":false,"min":18.699999999999999,"max":22.800000000000001},{"name":"gear","type":"numeric","n_missing":0,"n_distinct":2,"binary":false,"min":3,"max":4}],"warnings":[]} 
 ```

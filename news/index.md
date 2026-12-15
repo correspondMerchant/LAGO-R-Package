@@ -19,6 +19,16 @@
   token. `sensitivity` reports “run 3 of 8” with the total, and `budget`
   reports how many runs its search has done so far.
 
+- The R-only MCP server,
+  [`lago_mcp_server()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_mcp_server.md),
+  and the tools of
+  [`lago_tools()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_tools.md)
+  now have what the Python server has: a `load_data` tool and a
+  `dataset_id` argument for every other tool, an `include_plot` argument
+  for `optimize`, `sensitivity` and `budget` that returns the plot as a
+  PNG image, and progress messages during `sensitivity` and `budget`
+  when the client asks for them.
+
 - The R worker of the Python MCP server now sends what R prints to
   stderr. Before, R output on stdout could break the messages of the MCP
   protocol.

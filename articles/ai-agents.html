@@ -241,11 +241,10 @@ for its client config.</li>
 <strong>From Python:</strong> the server in the Python package,
 described below.</li>
 </ul>
-<p>The Python server and the Docker image also have a
-<code>load_data</code> tool, which keeps a dataset and returns a
-<code>dataset_id</code> to pass instead of the rows, and an
-<code>include_plot</code> argument, which returns the plot of a result
-as an image. They also send progress messages during
+<p>Each server has a <code>load_data</code> tool, which keeps a dataset
+and returns a <code>dataset_id</code> to pass instead of the rows, and
+an <code>include_plot</code> argument, which returns the plot of a
+result as an image. Each also sends progress messages during
 <code>sensitivity</code> and <code>budget</code>, when the client asks
 for them, so a slow call shows that it is still working.</p>
 </div>

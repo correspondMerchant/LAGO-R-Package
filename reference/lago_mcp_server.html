@@ -97,6 +97,13 @@ give the client this command in its configuration file:</p>
 <p>With Claude Code, run this in a terminal instead:</p>
 <p></p><div class="sourceCode"><pre><code><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a>claude mcp add lago <span class="sc">--</span> Rscript <span class="sc">-</span>e <span class="st">"LAGOtrials::lago_mcp_server()"</span></span></code></pre><p></p></div>
 <p>The server needs the ellmer and mcptools packages.</p>
+<p>When the client asks for progress, by sending a progress token with a tool
+call, the server sends progress messages while <code>sensitivity</code> and <code>budget</code>
+run: "run 3 of 8" after each run of a sweep, and the number of runs done so
+far for a budget search, whose total is not known in advance. It reads the
+token from the request mcptools holds, so with a version of mcptools that
+holds it in another way, there is no progress, and the results are the
+same.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
