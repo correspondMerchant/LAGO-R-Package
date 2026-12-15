@@ -842,6 +842,14 @@ def plot_png(result, width=7, height=5, dpi=100):
           path <- tempfile(fileext = ".png")
           on.exit(unlink(path))
           note <- character(0)
+          # whether the drawing started a page: on Windows the PNG device
+          # writes a blank file even when nothing is drawn
+          started <- FALSE
+          mark <- function(...) started <<- TRUE
+          hooks <- list(plot.new = getHook("plot.new"), grid.newpage = getHook("grid.newpage"))
+          on.exit(for (name in names(hooks)) setHook(name, hooks[[name]], "replace"), add = TRUE)
+          setHook("plot.new", mark)
+          setHook("grid.newpage", mark)
           type <- if (isTRUE(capabilities("cairo"))) "cairo" else getOption("bitmapType")
           grDevices::png(path, width = w * dpi, height = h * dpi, res = dpi, type = type)
           tryCatch(
@@ -854,7 +862,7 @@ def plot_png(result, width=7, height=5, dpi=100):
             }),
             finally = grDevices::dev.off()
           )
-          png <- if (file.exists(path)) readBin(path, "raw", file.info(path)$size) else raw(0)
+          png <- if (started && file.exists(path)) readBin(path, "raw", file.info(path)$size) else raw(0)
           list(png = png, note = paste(note, collapse = " "))
         }""")
     out = s["plot_png"](result, width, height, dpi)

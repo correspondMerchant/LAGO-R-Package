@@ -324,6 +324,15 @@ lago_mcp_server <- function() {
   path <- tempfile(fileext = ".png")
   on.exit(unlink(path))
   note <- character(0)
+  # whether the drawing started a page, with base graphics or grid (ggplot).
+  # On Windows the PNG device writes a blank file even when nothing is drawn,
+  # so the file alone does not tell.
+  started <- FALSE
+  mark <- function(...) started <<- TRUE
+  hooks <- list(plot.new = getHook("plot.new"), grid.newpage = getHook("grid.newpage"))
+  on.exit(for (name in names(hooks)) setHook(name, hooks[[name]], "replace"), add = TRUE)
+  setHook("plot.new", mark)
+  setHook("grid.newpage", mark)
   grDevices::png(path, width = width * dpi, height = height * dpi, res = dpi)
   failed <- tryCatch(
     {
@@ -343,7 +352,7 @@ lago_mcp_server <- function() {
     error = function(e) conditionMessage(e),
     finally = grDevices::dev.off()
   )
-  png <- if (is.null(failed) && file.exists(path)) readBin(path, "raw", file.info(path)$size) else raw(0)
+  png <- if (is.null(failed) && started && file.exists(path)) readBin(path, "raw", file.info(path)$size) else raw(0)
   if (length(png) > 0) return(list(png = png, note = ""))
   note <- paste(c(note, failed), collapse = " ")
   list(png = raw(0), note = if (nzchar(note)) note else "There is nothing to plot for this result.")

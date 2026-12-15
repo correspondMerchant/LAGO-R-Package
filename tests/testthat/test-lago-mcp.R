@@ -366,6 +366,11 @@ test_that("a plot that draws nothing and says nothing gives the default note", {
   })
   expect_gt(length(drawn$png), 0)
   expect_identical(drawn$note, "")
+  # a ggplot counts as drawn too, and the hooks are put back after
+  hooks <- list(getHook("plot.new"), getHook("grid.newpage"))
+  drawn <- .lago_plot_png(NULL, draw = function(x) ggplot2::ggplot())
+  expect_gt(length(drawn$png), 0)
+  expect_identical(list(getHook("plot.new"), getHook("grid.newpage")), hooks)
 })
 
 test_that("the server sends progress for a tool call with a progress token", {
