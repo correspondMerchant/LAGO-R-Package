@@ -4,10 +4,10 @@ Depends: R (>= 4.0.0)
 Imports: rje, NlcOptim, cli, bslib (>= 0.7.0), shiny (>= 1.8.1),
         htmltools, ggplot2, shinyjs, Rcpp, later, jsonlite
 LinkingTo: Rcpp
-Suggests: ellmer (>= 0.3.0), mcptools, testthat (>= 3.0.0), tibble,
-        knitr, rmarkdown, spelling
+Suggests: ellmer (>= 0.3.0), mcptools, nanonext, testthat (>= 3.0.0),
+        tibble, knitr, rmarkdown, spelling
 License: GPL-3
-MD5sum: fc54065c31ebe93023ee578d38874ec0
-Built: R 4.6.0; wasm32-unknown-emscripten; 2026-12-14 20:40:27 UTC;
+MD5sum: ccf38f3a1338dd886e523729b5b377ca
+Built: R 4.6.0; wasm32-unknown-emscripten; 2026-12-15 19:00:48 UTC;
         unix
 File: LAGOtrials_1.3.0.9000.tgz
