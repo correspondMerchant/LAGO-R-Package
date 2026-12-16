@@ -449,3 +449,18 @@ test_that("a tool called outside an MCP server sends no progress", {
     list(progressToken = "t", progress = 2L, message = "m")
   )
 })
+
+test_that("with data_csv, r_code reads the same file and gives the same result", {
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  utils::write.csv(mtcars, path, row.names = FALSE)
+  args <- c(mcp_args, list(unit_costs = c(4, 6), outcome_goal = 25, include_confidence_set = FALSE))
+  out <- from_json(do.call(lago_tools()$optimize, c(args, data_csv = path)))
+  expect_match(out$r_code, paste0("data <- read.csv(", deparse1(path), ", check.names = FALSE)"), fixed = TRUE)
+  env <- new.env()
+  utils::capture.output(eval(parse(text = out$r_code), env))
+  expect_identical(out$recommendation, from_json(lago_to_json(env$result))$recommendation)
+  # with the rows, the code says what data is
+  rows <- from_json(do.call(lago_tools()$optimize, c(args, list(data_records = mcp_rows(mtcars)))))
+  expect_match(rows$r_code, "# `data` is the data frame of the analysis", fixed = TRUE)
+})

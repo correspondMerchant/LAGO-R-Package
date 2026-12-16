@@ -101,3 +101,7 @@ test_that("every result says the package version and how to cite it", {
   for (x in list(swept, bought)) expect_type(lago_as_list(x)$r_code, "character")
   expect_null(lago_as_list(check)$r_code)
 })
+
+test_that("an argument lago_optimization() does not have is kept unless NULL", {
+  expect_identical(.lago_code_args(list(extra = 1, unused = NULL)), list(extra = 1))
+})
