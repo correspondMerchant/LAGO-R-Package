@@ -29,6 +29,11 @@
 #' * a `lago_budget()` result has the budget, whether it is feasible and
 #'   binding, the recommendation, and the `frontier`.
 #'
+#' These three also have `r_code`, the R code of [lago_code()] that computes
+#' the result again, or `null` for a result made by an older version of the
+#' package. Every result has `about`: the `package`, its `version`, and
+#' `cite`, the text to cite the `software` and the `method` paper.
+#'
 #' Numbers are not rounded, and `lago_to_json()` writes them with 17
 #' significant digits, so they read back as the same numbers. A missing value
 #' is `null`. The shape is described by the JSON Schema in
@@ -199,8 +204,15 @@ lago_as_list.lago <- function(x, confidence_set_rows = TRUE, ...) {
         }))
       },
       standard_errors = if (!is.null(x$model)) lago_se_note(x)
-    )
+    ),
+    r_code = .lago_r_code(x),
+    about = .lago_about()
   )
+}
+
+# the code of lago_code(), or NULL for a result that does not carry its call
+.lago_r_code <- function(x) {
+  tryCatch(lago_code(x), lago_error_result_without_call = function(e) NULL)
 }
 
 # the components and their values as text, such as "gear = 5 and qsec = 17"
@@ -305,7 +317,9 @@ lago_as_list.lago_sensitivity <- function(x, ...) {
     summary = lago_summary_text(x),
     parameter = attr(x, "parameter"),
     components = as.list(comps),
-    runs = runs
+    runs = runs,
+    r_code = .lago_r_code(x),
+    about = .lago_about()
   )
 }
 
@@ -367,7 +381,9 @@ lago_as_list.lago_budget <- function(x, ...) {
     run_error = x$run_error,
     frontier = if (is.data.frame(fr)) {
       unname(lapply(seq_len(nrow(fr)), function(i) as.list(fr[i, , drop = FALSE])))
-    }
+    },
+    r_code = .lago_r_code(x),
+    about = .lago_about()
   )
 }
 

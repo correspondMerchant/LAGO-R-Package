@@ -25,6 +25,45 @@
     "summary": {
       "type": "string",
       "description": "A short summary of the result in plain words."
+    },
+    "r_code": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The R code of lago_code() that computes the result again, for lago_optimization, lago_sensitivity and lago_budget results. It uses a data frame named data. null for a result made by an older version of the package."
+    },
+    "about": {
+      "type": "object",
+      "description": "Where the result came from: the package, its version, and the text to cite the software and the method paper.",
+      "properties": {
+        "package": {
+          "const": "LAGOtrials"
+        },
+        "version": {
+          "type": "string"
+        },
+        "cite": {
+          "type": "object",
+          "properties": {
+            "software": {
+              "type": "string"
+            },
+            "method": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "software",
+            "method"
+          ]
+        }
+      },
+      "required": [
+        "package",
+        "version",
+        "cite"
+      ]
     }
   },
   "oneOf": [

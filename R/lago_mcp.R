@@ -304,6 +304,10 @@ lago_mcp_server <- function() {
       fix = "Set include_plot to true or false."
     )
   }
+  # the code reads a CSV file the way the tool read it
+  if (!is.null(args$data_csv) && !is.null(value$r_code)) {
+    value$r_code <- lago_code(result, data_code = paste0("read.csv(", deparse1(args$data_csv), ", check.names = FALSE)"))
+  }
   if (isTRUE(plot)) {
     drawn <- .lago_plot_png(result)
     if (length(drawn$png) > 0) {
@@ -727,7 +731,10 @@ lago_mcp_server <- function() {
   "check_settings, then optimize. Give the data as exactly one of dataset_id",
   "(from load_data), data_csv and data_records. When the inputs have a problem, the tool returns a JSON",
   "object with error, code, argument, fix and warnings instead of a result.",
-  "Act on code and fix."
+  "Act on code and fix. The results of optimize, sensitivity and budget have",
+  "r_code, the R code that computes them again, and every result has about,",
+  "the package version and how to cite it. Give both to the user with the",
+  "numbers."
 )
 
 .lago_mcp_load_text <- paste(

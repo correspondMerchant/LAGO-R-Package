@@ -253,6 +253,7 @@ lago_as_list.lago_suggestion <- function(x, ...) {
     goal_range = x$goal_range,
     special_columns = as.list(x$special_columns),
     needed = as.list(x$needed),
-    notes = as.list(x$notes)
+    notes = as.list(x$notes),
+    about = .lago_about()
   )
 }

@@ -530,6 +530,8 @@ lago_sensitivity <- function(object = NULL, ..., parameter, values,
 
   attr(df, "parameter") <- parameter
   attr(df, "component_names") <- component_names
+  # the baseline arguments, for lago_code()
+  attr(df, "lago_call_args") <- dots
   attr(df, "baseline") <- baseline
   attr(df, "effective_outcome_goal") <- effective
   attr(df, "shrinking_method_used") <- shrunk

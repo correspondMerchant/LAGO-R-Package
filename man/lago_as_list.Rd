@@ -52,6 +52,11 @@ swept value.
 binding, the recommendation, and the \code{frontier}.
 }
 
+These three also have \code{r_code}, the R code of \code{\link[=lago_code]{lago_code()}} that computes
+the result again, or \code{null} for a result made by an older version of the
+package. Every result has \code{about}: the \code{package}, its \code{version}, and
+\code{cite}, the text to cite the \code{software} and the \code{method} paper.
+
 Numbers are not rounded, and \code{lago_to_json()} writes them with 17
 significant digits, so they read back as the same numbers. A missing value
 is \code{null}. The shape is described by the JSON Schema in

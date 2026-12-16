@@ -107,6 +107,10 @@ How to use them well:
    link the estimate can leave 0 to 1, and the warnings say so.
 6. `shrinking_method_used: true` means the goal cannot be reached within the
    bounds, and the recommendation falls short of it. Say so.
+7. The results of optimize, sensitivity and budget have `r_code`, the R code
+   that computes them again, and `about`, the package version and how to cite
+   it. Give both to the user with the numbers, so they can run the analysis
+   themselves and cite it.
 """
 
 class _StrictFastMCP(FastMCP):
@@ -901,6 +905,7 @@ def optimize(
             out["confidence_set"] = _records(cs)
         out["summary"] = res.get("summary")
         out["warnings"] = warned
+        out.update(_bridge.provenance(res["_r_object"]))
         if include_plot:
             _add_plot(out, res["_r_object"])
         return out
@@ -1143,6 +1148,7 @@ def sensitivity(
                 **extra,
             )
         out = {"runs": _records(df), "summary": df.attrs.get("summary"), "warnings": warned}
+        out.update(_bridge.provenance(_bridge.last_result()))
         if include_plot:
             _add_plot(out, _bridge.last_result())
         return out
@@ -1243,6 +1249,7 @@ def budget(
             "run_error_code": res.get("run_error_code"),
             "warnings": warned,
         }
+        out.update(_bridge.provenance(_bridge.last_result()))
         if include_plot:
             _add_plot(out, _bridge.last_result())
         return out
