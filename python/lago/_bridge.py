@@ -14,6 +14,7 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import functools
+import json
 import threading
 import warnings
 
@@ -822,6 +823,22 @@ _last_result = contextvars.ContextVar("lago_last_result", default=None)
 def last_result():
     """The R value the last :func:`call_lago` returned in this context, or None."""
     return _last_result.get()
+
+
+@in_r_context
+def provenance(result):
+    """``r_code`` and ``about`` of an R LAGO result, from ``lago_to_json()``.
+
+    ``r_code`` is the R code that computes the result again, and ``about`` the
+    package version and how to cite it. A field the R package does not give,
+    as an older version does not, is left out, so a result is never lost over
+    it.
+    """
+    try:
+        listed = json.loads(str(_get_rfunc("lago_to_json")(result, confidence_set_rows=False)[0]))
+    except Exception:  # noqa: BLE001 - these fields are extra, not essential
+        return {}
+    return {name: listed[name] for name in ("r_code", "about") if listed.get(name) is not None}
 
 
 @in_r_context

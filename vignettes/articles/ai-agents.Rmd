@@ -87,6 +87,16 @@ Numbers keep all their digits. `kind` says which function made it.
 str(lago_as_list(res, confidence_set_rows = FALSE)$recommendation)
 ```
 
+Give the user two more fields with the numbers. `r_code` is the R code that
+computes the result again, as `lago_code()` writes it, so the user can run
+the analysis without the agent or keep it with a report. `about` names the
+package version and the text to cite the software and the method paper.
+
+```{r}
+cat(lago_code(res, data_code = "mtcars"))
+lago_as_list(res)$about$version
+```
+
 ## Things to know
 
 * **Warnings are part of the answer.** They say when a component has no

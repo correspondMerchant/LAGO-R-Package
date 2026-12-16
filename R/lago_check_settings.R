@@ -200,6 +200,7 @@ lago_as_list.lago_check <- function(x, ...) {
       }
       if (!is.null(s$coefficients)) s$coefficients <- as.list(s$coefficients)
       s
-    }
+    },
+    about = .lago_about()
   )
 }

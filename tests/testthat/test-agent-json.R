@@ -17,7 +17,10 @@ test_that("an optimization result becomes a plain list with a fixed shape", {
   x <- lago_as_list(r)
   expect_identical(x$schema_version, "1")
   expect_identical(x$kind, "lago_optimization")
-  expect_named(x, c("schema_version", "kind", "summary", "inputs", "recommendation", "confidence_set", "model"))
+  expect_named(x, c(
+    "schema_version", "kind", "summary", "inputs", "recommendation", "confidence_set", "model",
+    "r_code", "about"
+  ))
   expect_identical(x$recommendation$interventions, list(gear = r$rec_int[1], qsec = r$rec_int[2]))
   expect_identical(x$recommendation$cost, r$rec_int_cost)
   expect_true(x$recommendation$goal_reached)

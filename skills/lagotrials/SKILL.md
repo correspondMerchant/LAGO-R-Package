@@ -72,7 +72,9 @@ arguments, and the ones below are the essential ones.
 3. Run `lago_optimization(...)`, then `lago_sensitivity()` or `lago_budget()`
    as needed.
 4. Report `lago_summary_text(res)` and the warnings together. For a program,
-   `lago_to_json(res)` gives every number with all its digits.
+   `lago_to_json(res)` gives every number with all its digits. Give the user
+   `lago_code(res)` (development version), the R code that computes the result
+   again, so they can rerun it without you, and the citation in `about`.
 
 Every refusal is an error of class `"lago_error"` with `code`, `argument` and
 `fix`. Read them with `tryCatch(..., lago_error = function(e) e)` and act on
@@ -286,6 +288,9 @@ the rows, and add `include_plot: true` to `optimize`, `sensitivity` or
 during `sensitivity` and `budget` when the client asks for them, so a call of
 5 to 15 seconds is still working: wait for it and do not call it again. Each
 result has a `warnings` list with the warnings of the package, and a `summary`.
+The results of `optimize`, `sensitivity` and `budget` also have `r_code`, the R
+code that computes them again, and `about`, the package version and how to
+cite it. Give both to the user.
 Report them with the numbers. An error result has `code`, `argument` and
 `fix`. JSON has no NaN or Infinity: a goal sent as NaN arrives as null.
 

@@ -1,5 +1,9 @@
 # LAGOtrials (development version)
 
+* New `lago_code()` gives the R code that computes a result of `lago_optimization()`, `lago_sensitivity()` or `lago_budget()` again, with the arguments the result was made with and without those left at their default. `lago_as_list()` and `lago_to_json()` give it as `r_code`, so the MCP servers and the Python wrapper return it too, and an agent can hand the user code that runs without the agent.
+
+* Every result of `lago_as_list()` has `about`: the package version, and the text to cite the software and the LAGO method paper, so an agent can say where a number came from.
+
 * The Python MCP server has a new `load_data` tool. It keeps a dataset in the server and returns a `dataset_id`, which every other tool takes in place of `data_csv` or `data_records`, so an agent sends the rows once instead of with every call. The id gives the same results as the rows, and an id the server no longer keeps gives the error code `dataset_unknown`.
 
 * `optimize`, `sensitivity` and `budget` in the Python MCP server take `include_plot`, which returns the plot of the result as a PNG image beside the JSON, for clients and models that show or read images. When there is nothing to plot, `plot_note` says why.

@@ -606,6 +606,9 @@ lago_budget <- function(object = NULL, ..., budget, n_grid = 25L,
   class(result) <- "lago_budget"
   # whether the search had a power goal, for print()
   attr(result, "power_goal_used") <- !is.null(base$power_goal)
+  # the baseline arguments and the grid, for lago_code()
+  attr(result, "lago_call_args") <- base
+  attr(result, "n_grid") <- n_grid
   result
 }
 

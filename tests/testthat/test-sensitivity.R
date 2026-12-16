@@ -268,7 +268,10 @@ test_that("object form and args form produce the same sweep", {
   for (cn in cols) {
     expect_equal(s_obj[[cn]], s_args[[cn]], tolerance = 1e-5)
   }
-  # comparing as data.frames (dropping the class) also matches
+  # comparing as data.frames (dropping the class) also matches. The stored
+  # calls differ, since a result stores every argument of its own call.
+  attr(s_obj, "lago_call_args") <- NULL
+  attr(s_args, "lago_call_args") <- NULL
   expect_equal(as.data.frame(s_obj), as.data.frame(s_args), tolerance = 1e-5)
 
   # non-vacuous: the sweep actually moved the cost, so an equal comparison is

@@ -485,6 +485,15 @@ same either way.
 The R-only server, `LAGOtrials::lago_mcp_server()`, has these three features
 too, in the development version of the package.
 
+### R code and citation in each result
+
+The results of `optimize`, `sensitivity` and `budget` have `r_code`, the R
+code that computes the same result again with the R package, and `about`,
+with the package version and the text to cite the software and the method
+paper. The code uses a data frame named `data`, the data of the call. An agent
+should give both to the user with the numbers, so the user can run the
+analysis without the agent and cite it.
+
 ### Install
 
 ```bash
