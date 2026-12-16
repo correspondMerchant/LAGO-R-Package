@@ -71,6 +71,13 @@ The list has the fields `schema_version`, `kind` (`"lago_optimization"`,
   result has the budget, whether it is feasible and binding, the
   recommendation, and the `frontier`.
 
+These three also have `r_code`, the R code of
+[`lago_code()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_code.md)
+that computes the result again, or `null` for a result made by an older
+version of the package. Every result has `about`: the `package`, its
+`version`, and `cite`, the text to cite the `software` and the `method`
+paper.
+
 Numbers are not rounded, and `lago_to_json()` writes them with 17
 significant digits, so they read back as the same numbers. A missing
 value is `null`. The shape is described by the JSON Schema in
@@ -92,7 +99,7 @@ res <- lago_optimization(
 lago_summary_text(res)
 #> [1] "The cheapest intervention estimated to bring mpg to at least 25 sets gear = 5 and qsec = 17.0422. It costs 126.25, and the estimated outcome is 25 (95% interval 21.891 to 28.109). The 95% confidence set, the interventions whose interval includes the goal, covers 33.95% of the searched grid."
 str(lago_as_list(res, confidence_set_rows = FALSE), max.level = 1)
-#> List of 7
+#> List of 9
 #>  $ schema_version: chr "1"
 #>  $ kind          : chr "lago_optimization"
 #>  $ summary       : chr "The cheapest intervention estimated to bring mpg to at least 25 sets gear = 5 and qsec = 17.0422. It costs 126."| __truncated__
@@ -100,6 +107,8 @@ str(lago_as_list(res, confidence_set_rows = FALSE), max.level = 1)
 #>  $ recommendation:List of 7
 #>  $ confidence_set:List of 4
 #>  $ model         :List of 2
+#>  $ r_code        : chr "library(LAGOtrials)\n# `data` is the data frame of the analysis\nresult <- lago_optimization(\n  data = data,\n"| __truncated__
+#>  $ about         :List of 3
 lago_to_json(res, confidence_set_rows = FALSE, pretty = TRUE)
 #> {
 #>   "schema_version": "1",
@@ -185,6 +194,15 @@ lago_to_json(res, confidence_set_rows = FALSE, pretty = TRUE)
 #>       }
 #>     ],
 #>     "standard_errors": "Standard errors are model based, as the confidence set uses them."
+#>   },
+#>   "r_code": "library(LAGOtrials)\n# `data` is the data frame of the analysis\nresult <- lago_optimization(\n  data = data,\n  outcome_name = \"mpg\",\n  outcome_type = \"continuous\",\n  intervention_components = c(\"gear\", \"qsec\"),\n  intervention_lower_bounds = c(3, 14),\n  intervention_upper_bounds = c(5, 23),\n  outcome_goal = 25,\n  cost_list_of_vectors = list(c(0, 4), c(4, 6)),\n  glm_family = \"gaussian\",\n  link = \"identity\"\n)",
+#>   "about": {
+#>     "package": "LAGOtrials",
+#>     "version": "1.3.0.9000",
+#>     "cite": {
+#>       "software": "Bing A, Bui M, Cui J. LAGOtrials: Learn-as-You-Go Adaptive Trial Optimization. R package version 1.3.0.9000. https://CRAN.R-project.org/package=LAGOtrials",
+#>       "method": "Bing A, Spiegelman D, Nevo D, Lok JJ. Learn-As-you-GO (LAGO) Trials: Optimizing Treatments and Preventing Trial Failure Through Ongoing Learning. Biometrics. 2025;81(2):ujaf061. https://doi.org/10.1093/biomtc/ujaf061"
+#>     }
 #>   }
 #> } 
 # }

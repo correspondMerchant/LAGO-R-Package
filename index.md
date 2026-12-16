@@ -117,7 +117,14 @@ confidence interval, and the confidence set;
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) visualizes the
 confidence set. `lago_report(result)` writes those same sections, plus a
 session-info footer, to a shareable HTML file, with the confidence set
-and the cost functions drawn as interactive D3 charts.
+and the cost functions drawn as interactive D3 charts. In the
+development version, `lago_code(result)` gives the R code that computes
+a result of
+[`lago_optimization()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_optimization.md),
+[`lago_sensitivity()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_sensitivity.md)
+or
+[`lago_budget()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_budget.md)
+again, so you can keep it with a report or share it.
 
 [`lago_optimization()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_optimization.md)
 supports three goal modes: an **outcome goal alone**, a **power goal

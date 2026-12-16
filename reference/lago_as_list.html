@@ -116,7 +116,11 @@ coefficients and their standard errors).</p></li>
 swept value.</p></li>
 <li><p>a <code><a href="lago_budget.html">lago_budget()</a></code> result has the budget, whether it is feasible and
 binding, the recommendation, and the <code>frontier</code>.</p></li>
-</ul><p>Numbers are not rounded, and <code>lago_to_json()</code> writes them with 17
+</ul><p>These three also have <code>r_code</code>, the R code of <code><a href="lago_code.html">lago_code()</a></code> that computes
+the result again, or <code>null</code> for a result made by an older version of the
+package. Every result has <code>about</code>: the <code>package</code>, its <code>version</code>, and
+<code>cite</code>, the text to cite the <code>software</code> and the <code>method</code> paper.</p>
+<p>Numbers are not rounded, and <code>lago_to_json()</code> writes them with 17
 significant digits, so they read back as the same numbers. A missing value
 is <code>null</code>. The shape is described by the JSON Schema in
 <code>system.file("schema", "lago-result.schema.json", package = "LAGOtrials")</code>,
@@ -137,7 +141,7 @@ and <code>schema_version</code> changes only when a field is renamed or removed.
 <span class="r-in"><span><span class="fu">lago_summary_text</span><span class="op">(</span><span class="va">res</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "The cheapest intervention estimated to bring mpg to at least 25 sets gear = 5 and qsec = 17.0422. It costs 126.25, and the estimated outcome is 25 (95% interval 21.891 to 28.109). The 95% confidence set, the interventions whose interval includes the goal, covers 33.95% of the searched grid."</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="fu">lago_as_list</span><span class="op">(</span><span class="va">res</span>, confidence_set_rows <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span>, max.level <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> List of 7</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> List of 9</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  $ schema_version: chr "1"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  $ kind          : chr "lago_optimization"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  $ summary       : chr "The cheapest intervention estimated to bring mpg to at least 25 sets gear = 5 and qsec = 17.0422. It costs 126."| __truncated__</span>
@@ -145,6 +149,8 @@ and <code>schema_version</code> changes only when a field is renamed or removed.
 <span class="r-out co"><span class="r-pr">#&gt;</span>  $ recommendation:List of 7</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  $ confidence_set:List of 4</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  $ model         :List of 2</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  $ r_code        : chr "library(LAGOtrials)\n# `data` is the data frame of the analysis\nresult &lt;- lago_optimization(\n  data = data,\n"| __truncated__</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  $ about         :List of 3</span>
 <span class="r-in"><span><span class="fu">lago_to_json</span><span class="op">(</span><span class="va">res</span>, confidence_set_rows <span class="op">=</span> <span class="cn">FALSE</span>, pretty <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> {</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   "schema_version": "1",</span>
@@ -230,6 +236,15 @@ and <code>schema_version</code> changes only when a field is renamed or removed.
 <span class="r-out co"><span class="r-pr">#&gt;</span>       }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     ],</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     "standard_errors": "Standard errors are model based, as the confidence set uses them."</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   },</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   "r_code": "library(LAGOtrials)\n# `data` is the data frame of the analysis\nresult &lt;- lago_optimization(\n  data = data,\n  outcome_name = \"mpg\",\n  outcome_type = \"continuous\",\n  intervention_components = c(\"gear\", \"qsec\"),\n  intervention_lower_bounds = c(3, 14),\n  intervention_upper_bounds = c(5, 23),\n  outcome_goal = 25,\n  cost_list_of_vectors = list(c(0, 4), c(4, 6)),\n  glm_family = \"gaussian\",\n  link = \"identity\"\n)",</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   "about": {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     "package": "LAGOtrials",</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     "version": "1.3.0.9000",</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     "cite": {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       "software": "Bing A, Bui M, Cui J. LAGOtrials: Learn-as-You-Go Adaptive Trial Optimization. R package version 1.3.0.9000. https://CRAN.R-project.org/package=LAGOtrials",</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>       "method": "Bing A, Spiegelman D, Nevo D, Lok JJ. Learn-As-you-GO (LAGO) Trials: Optimizing Treatments and Preventing Trial Failure Through Ongoing Learning. Biometrics. 2025;81(2):ujaf061. https://doi.org/10.1093/biomtc/ujaf061"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> } </span>
 <span class="r-in"><span><span class="co"># }</span></span></span>

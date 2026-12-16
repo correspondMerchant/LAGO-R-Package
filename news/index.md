@@ -2,6 +2,28 @@
 
 ## LAGOtrials (development version)
 
+- New
+  [`lago_code()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_code.md)
+  gives the R code that computes a result of
+  [`lago_optimization()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_optimization.md),
+  [`lago_sensitivity()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_sensitivity.md)
+  or
+  [`lago_budget()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_budget.md)
+  again, with the arguments the result was made with and without those
+  left at their default.
+  [`lago_as_list()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_as_list.md)
+  and
+  [`lago_to_json()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_as_list.md)
+  give it as `r_code`, so the MCP servers and the Python wrapper return
+  it too, and an agent can hand the user code that runs without the
+  agent.
+
+- Every result of
+  [`lago_as_list()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_as_list.md)
+  has `about`: the package version, and the text to cite the software
+  and the LAGO method paper, so an agent can say where a number came
+  from.
+
 - The Python MCP server has a new `load_data` tool. It keeps a dataset
   in the server and returns a `dataset_id`, which every other tool takes
   in place of `data_csv` or `data_records`, so an agent sends the rows

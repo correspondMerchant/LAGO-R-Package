@@ -35,6 +35,8 @@ codes of the errors.
   [`lago_to_json()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_as_list.md)
   [`lago_summary_text()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_as_list.md)
   : A LAGO result as a plain list, as JSON, or as a short summary
+- [`lago_code()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_code.md)
+  : The R code that computes a LAGO result again
 - [`lago_error_codes()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_error_codes.md)
   : The codes of the errors LAGOtrials gives
 - [`lago_tools()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_tools.md)

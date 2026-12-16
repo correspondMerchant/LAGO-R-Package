@@ -124,6 +124,33 @@ str(lago_as_list(res, confidence_set_rows = FALSE)$recommendation)
 #>  $ shrinking_method_used: logi FALSE
 ```
 
+Give the user two more fields with the numbers. `r_code` is the R code
+that computes the result again, as
+[`lago_code()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_code.md)
+writes it, so the user can run the analysis without the agent or keep it
+with a report. `about` names the package version and the text to cite
+the software and the method paper.
+
+``` r
+
+cat(lago_code(res, data_code = "mtcars"))
+#> library(LAGOtrials)
+#> data <- mtcars
+#> result <- lago_optimization(
+#>   data = data,
+#>   outcome_name = "mpg",
+#>   outcome_type = "continuous",
+#>   intervention_components = c("gear", "qsec"),
+#>   intervention_lower_bounds = c(gear = 3, qsec = 14.5),
+#>   intervention_upper_bounds = c(gear = 5, qsec = 22.9),
+#>   outcome_goal = 25,
+#>   cost_list_of_vectors = list(c(0, 4), c(4, 6)),
+#>   confidence_set_grid_step_size = c(gear = 0.1, qsec = 0.42)
+#> )
+lago_as_list(res)$about$version
+#> [1] "1.3.0.9000"
+```
+
 ## Things to know
 
 - **Warnings are part of the answer.** They say when a component has no
