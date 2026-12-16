@@ -52,6 +52,7 @@ reference:
   - lago_suggest_settings
   - lago_check_settings
   - lago_as_list
+  - lago_code
   - lago_error_codes
   - lago_tools
   - lago_mcp_server
