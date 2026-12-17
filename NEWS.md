@@ -1,5 +1,7 @@
 # LAGOtrials (development version)
 
+* Each tool of the Python MCP server lists an output schema, the JSON Schema of its result, and a result that succeeds comes as structured content that fits it, with the same JSON as text. A client and a model know the fields before they call a tool, and a client can check the result.
+
 * New `lago_code()` gives the R code that computes a result of `lago_optimization()`, `lago_sensitivity()` or `lago_budget()` again, with the arguments the result was made with and without those left at their default. `lago_as_list()` and `lago_to_json()` give it as `r_code`, so the MCP servers and the Python wrapper return it too, and an agent can hand the user code that runs without the agent.
 
 * Every result of `lago_as_list()` has `about`: the package version, and the text to cite the software and the LAGO method paper, so an agent can say where a number came from.

@@ -291,10 +291,10 @@ def test_call_tool_optimize_round_trips_json(mtcars_records):
     )
     result = asyncio.run(S.mcp.call_tool("optimize", args))
 
-    # FastMCP returns the tool content; find the JSON text and parse it. The
-    # shape varies by SDK version (a content list, or a (content, structured)
-    # tuple), so pull text out of whatever came back.
-    content = result[0] if isinstance(result, tuple) else result
+    # a result that succeeds is a CallToolResult with the JSON as text and as
+    # structured content, which fits the output schema of the tool
+    assert not result.isError
+    content = result.content
     text = None
     for item in content:
         t = getattr(item, "text", None)
@@ -309,6 +309,7 @@ def test_call_tool_optimize_round_trips_json(mtcars_records):
     assert isinstance(payload["rec_int"], list) and len(payload["rec_int"]) == 2
     assert isinstance(payload["rec_int_cost"], float)
     assert "confidence_set" in payload
+    assert result.structuredContent == payload
 
 
 # --------------------------------------------------------------------------
@@ -343,7 +344,7 @@ def test_tools_work_in_fresh_threads_and_tasks(mtcars_records):
     res = _in_new_thread(lambda: asyncio.run(S.mcp.call_tool("sensitivity", dict(
         data_records=mtcars_records, parameter="outcome_goal", values=[30.0, 35.0], **_common_args()
     ))))
-    content = res[0] if isinstance(res, tuple) else res
+    content = res.content
     payload = json.loads(next(getattr(c, "text") for c in content if getattr(c, "text", None)))
     assert "error" not in payload, payload
     assert len(payload["runs"]) == 2
@@ -776,7 +777,7 @@ def test_a_cancelled_call_stops_and_the_next_call_works(mtcars_records):
     proc, cancelled_in, after = asyncio.run(scenario())
     assert proc is not None and not proc.is_alive()
     assert cancelled_in < 5
-    content = after[0] if isinstance(after, tuple) else after
+    content = after.content
     payload = json.loads(next(getattr(c, "text") for c in content if getattr(c, "text", None)))
     assert "error" not in payload, payload
     S._WORKER.stop()

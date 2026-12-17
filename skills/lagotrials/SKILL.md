@@ -290,7 +290,8 @@ during `sensitivity` and `budget` when the client asks for them, so a call of
 result has a `warnings` list with the warnings of the package, and a `summary`.
 The results of `optimize`, `sensitivity` and `budget` also have `r_code`, the R
 code that computes them again, and `about`, the package version and how to
-cite it. Give both to the user.
+cite it. Give both to the user. The tools of the Python server and the Docker
+image list an output schema with the fields of their result.
 Report them with the numbers. An error result has `code`, `argument` and
 `fix`. JSON has no NaN or Infinity: a goal sent as NaN arrives as null.
 
