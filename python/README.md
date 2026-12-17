@@ -485,6 +485,21 @@ same either way.
 The R-only server, `LAGOtrials::lago_mcp_server()`, has these three features
 too, in the development version of the package.
 
+### Output schemas
+
+Each tool lists an `outputSchema`, the JSON Schema of its result, so a client
+and a model know the fields before they call the tool. A result that
+succeeds comes as structured content that fits the schema, with the same JSON
+as text, and a client such as the MCP Python SDK checks it against the
+schema. An error result is marked with `isError` and has `error`, `code`,
+`argument`, `fix` and `warnings` instead, so it is not checked against the
+schema. The schemas are in `lago/output_schemas.py`. They allow fields they
+do not list, so a field added later does not break a client.
+
+The R-only server does not list output schemas, since mcptools has no way to
+give them. Its results have the shapes of `lago_to_json()`, which the JSON
+Schema in `inst/schema/lago-result.schema.json` of the R package describes.
+
 ### R code and citation in each result
 
 The results of `optimize`, `sensitivity` and `budget` have `r_code`, the R

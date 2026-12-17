@@ -135,10 +135,15 @@ class _StrictFastMCP(FastMCP):
         self._strict_models[fn.__name__] = _argument_model(fn)
 
     async def list_tools(self):
+        from .output_schemas import OUTPUT_SCHEMAS
+
         tools = await super().list_tools()
         for t in tools:
             if t.name in self._strict_models:
                 t.inputSchema = {**t.inputSchema, "additionalProperties": False}
+            # the fields of a result that succeeds, see output_schemas.py
+            if t.name in OUTPUT_SCHEMAS:
+                t.outputSchema = OUTPUT_SCHEMAS[t.name]
         return tools
 
     async def call_tool(self, name, arguments):
@@ -1508,7 +1513,7 @@ def _run_in_worker(fn):
             return _error_result(_null_goal_hint(out))
         if isinstance(out, dict) and "_plot_png" in out:
             return _with_plot(out)
-        return out
+        return _structured(out)
 
     # FastMCP passes the request context to a parameter annotated Context. The
     # tool's own arguments stay those of `fn`.
@@ -1523,6 +1528,13 @@ def _add_plot(out, result):
         out["_plot_png"] = png
     else:
         out["plot_note"] = note
+
+
+def _structured(out):
+    """A result that succeeds, as structured content that fits the tool's output schema, and as JSON text."""
+    from mcp.types import CallToolResult, TextContent
+
+    return CallToolResult(content=[TextContent(type="text", text=json.dumps(out, indent=2))], structuredContent=out)
 
 
 def _with_plot(out):
@@ -1547,7 +1559,7 @@ async def _run_load_data(**kwargs):
     out = load_data(**kwargs)
     if isinstance(out, dict) and "error" in out:
         return _error_result(out)
-    return out
+    return _structured(out)
 
 
 def _first_location(exc):

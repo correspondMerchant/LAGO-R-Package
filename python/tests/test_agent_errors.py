@@ -288,6 +288,6 @@ def test_mcp_real_refusal_and_runs(ro):
     from mcp.types import CallToolResult
 
     assert not (isinstance(ok, CallToolResult) and ok.isError)
-    content = ok[0] if isinstance(ok, tuple) else ok
+    content = ok.content
     runs = json.loads(content[0].text)["runs"]
     assert all("error_code" in r and r["error_code"] is None for r in runs)
