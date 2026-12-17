@@ -2,6 +2,12 @@
 
 ## LAGOtrials (development version)
 
+- Each tool of the Python MCP server lists an output schema, the JSON
+  Schema of its result, and a result that succeeds comes as structured
+  content that fits it, with the same JSON as text. A client and a model
+  know the fields before they call a tool, and a client can check the
+  result.
+
 - New
   [`lago_code()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_code.md)
   gives the R code that computes a result of
