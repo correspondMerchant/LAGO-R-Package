@@ -265,4 +265,4 @@ def test_task_the_instructions_name_the_tools_in_order():
     order = [text.index(name) for name in ("load_data", "describe_data", "suggest_settings", "check_settings", "optimize")]
     assert order == sorted(order)
     tools = {t.name for t in asyncio.run(S.mcp.list_tools())}
-    assert tools == {"load_data", "describe_data", "suggest_settings", "check_settings", "optimize", "sensitivity", "budget"}
+    assert tools == {"load_data", "describe_data", "suggest_settings", "check_settings", "optimize", "sensitivity", "budget", "sensitivity_from_result", "budget_from_result"}
