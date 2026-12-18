@@ -511,5 +511,5 @@ test_that("a result_id the tools do not keep gives result_unknown", {
   expect_false(ids[3] %in% names(store$results))
   expect_identical(.lago_mcp_keep_result(store, 23L), "res_000023")
   e <- expect_error(.lago_mcp_kept_result(store, "res_x"), class = "lago_error_result_unknown")
-  expect_match(conditionMessage(e), "It keeps: res_000004, ", fixed = TRUE)
+  expect_match(conditionMessage(e), "It keeps: res_000005, ", fixed = TRUE)
 })
