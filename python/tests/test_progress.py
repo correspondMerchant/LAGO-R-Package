@@ -63,3 +63,30 @@ def test_a_sweep_and_a_budget_report_their_runs(records):
     assert budget_progress[0][2] == "budget search: 1 run(s) done"
     # one optimization is quick and has no runs to count
     assert optimize_progress == []
+
+
+def test_the_progress_callback_reports_without_an_error(caplog):
+    """R calls the callback after each run. It sends the update up the pipe,
+    and gives R a value rpy2 can convert, so nothing is logged as an error."""
+    import logging
+
+    from lago import _bridge
+    from lago import mcp_server as S
+
+    sent = []
+
+    class Conn:
+        def send(self, message):
+            sent.append(message)
+
+    with caplog.at_level(logging.ERROR), _bridge.r_context():
+        S._progress_to(Conn())
+        import rpy2.robjects as ro
+
+        ro.r('invisible(getOption("lago.progress")(2L, 3L, "run 2 of 3"))')
+        ro.r('invisible(getOption("lago.progress")(4L, NA_real_, "budget search: 4 run(s) done"))')
+    assert sent == [
+        ("progress", 2.0, 3.0, "run 2 of 3"),
+        ("progress", 4.0, None, "budget search: 4 run(s) done"),
+    ]
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR], caplog.text

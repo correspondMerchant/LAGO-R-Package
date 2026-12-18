@@ -1,8 +1,8 @@
 """Start the MCP server image over stdio and check that it answers.
 
 It sends initialize, then tools/list, then load_data on a small data set,
-then one optimize call by its dataset_id with the plot, and checks the
-answers. It uses only the standard library, so it runs
+then one optimize call by its dataset_id with the plot, then a sweep of
+that result by its result_id, and checks the answers. It uses only the standard library, so it runs
 anywhere Python 3 and docker are installed:
 
     python3 docker/smoke_test.py lagotrials-mcp:dev
@@ -12,7 +12,10 @@ import subprocess
 import sys
 
 IMAGE = sys.argv[1] if len(sys.argv) > 1 else "lagotrials-mcp:dev"
-EXPECTED = {"load_data", "describe_data", "suggest_settings", "check_settings", "optimize", "sensitivity", "budget"}
+EXPECTED = {
+    "load_data", "describe_data", "suggest_settings", "check_settings", "optimize", "sensitivity", "budget",
+    "sensitivity_from_result", "budget_from_result",
+}
 
 records = [{"x": x / 10, "y": 2 + 3 * x / 10 + 0.8 * (x % 3 - 1)} for x in range(30)]
 messages = [
@@ -49,6 +52,11 @@ for message in messages:
             "intervention_components": ["x"], "intervention_lower_bounds": [0.0],
             "intervention_upper_bounds": [3.0], "cost_list_of_vectors": [[0.0, 1.0]],
             "outcome_goal": 8.0, "include_plot": True}}})
+    if message.get("id") == 4:
+        result_id = json.loads(answers[4]["result"]["content"][0]["text"])["result_id"]
+        messages.append({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {
+            "name": "sensitivity_from_result", "arguments": {
+                "result_id": result_id, "parameter": "outcome_goal", "values": [7.0, 8.0]}}})
 proc.stdin.close()
 proc.wait(timeout=60)
 
@@ -62,4 +70,10 @@ image = next(c for c in call["content"] if c["type"] == "image")
 assert image["mimeType"] == "image/png" and len(image["data"]) > 1000, image["mimeType"]
 assert abs(payload["est_outcome_goal"] - 8.0) < 1e-3, payload
 assert payload["summary"].startswith("The cheapest intervention"), payload
-print("smoke test passed:", sorted(tools), "rec_int", payload["rec_int"])
+# a result that succeeds comes as structured content too
+assert call["structuredContent"]["result_id"] == payload["result_id"], call["structuredContent"]
+swept = answers[5]["result"]
+assert not swept.get("isError"), swept
+runs = swept["structuredContent"]["runs"]
+assert [r["status"] for r in runs] == ["ok", "ok"], runs
+print("smoke test passed:", sorted(tools), "rec_int", payload["rec_int"], "runs", len(runs))

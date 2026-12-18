@@ -1421,7 +1421,10 @@ def _progress_to(conn):
     def report(done, total, message):
         total_value = float(total[0])
         conn.send(("progress", float(done[0]), None if math.isnan(total_value) else total_value, str(message[0])))
-        return ri.NULL
+        # R ignores the value. rpy2 cannot give None or NULL back to R from
+        # an rternalized function, and logs an error for each call, so it is
+        # TRUE.
+        return ri.BoolSexpVector([True])
 
     # R keeps only a handle to the Python function, so Python must keep the
     # function itself alive, or the first call from R crashes the worker
