@@ -136,7 +136,9 @@ Each server has a `load_data` tool, which keeps a dataset and returns a
 `dataset_id` to pass instead of the rows, and an `include_plot` argument,
 which returns the plot of a result as an image. Each also sends progress
 messages during `sensitivity` and `budget`, when the client asks for them, so
-a slow call shows that it is still working.
+a slow call shows that it is still working. `optimize` returns a
+`result_id`, which the tools `sensitivity_from_result` and
+`budget_from_result` take in place of the data and the arguments.
 
 ## From Python, and the MCP server
 

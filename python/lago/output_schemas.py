@@ -151,8 +151,13 @@ OUTPUT_SCHEMAS = {
             "r_code": _R_CODE,
             "about": _ABOUT,
             "plot_note": _PLOT_NOTE,
+            "result_id": {
+                "type": "string",
+                "pattern": "^res_[0-9a-f]{12}$",
+                "description": "The id of this result, for sensitivity_from_result and budget_from_result.",
+            },
         },
-        ["rec_int", "rec_int_cost", "est_outcome_goal", "shrinking_method_used", "summary", "warnings"],
+        ["rec_int", "rec_int_cost", "est_outcome_goal", "shrinking_method_used", "summary", "warnings", "result_id"],
     ),
     "sensitivity": _object(
         {
@@ -205,3 +210,7 @@ OUTPUT_SCHEMAS = {
         ],
     ),
 }
+
+# the tools that run from a result take other arguments, and give the same result
+OUTPUT_SCHEMAS["sensitivity_from_result"] = OUTPUT_SCHEMAS["sensitivity"]
+OUTPUT_SCHEMAS["budget_from_result"] = OUTPUT_SCHEMAS["budget"]

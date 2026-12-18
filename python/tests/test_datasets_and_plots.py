@@ -58,6 +58,8 @@ def test_a_dataset_id_gives_the_same_answer_as_the_rows(records):
     by_id, _, err = call("optimize", dict(MODEL, dataset_id=dataset_id, outcome_goal=25.0))
     assert not err
     by_rows, _, _ = call("optimize", dict(MODEL, data_records=records, outcome_goal=25.0))
+    # each result has an id of its own
+    assert by_id.pop("result_id") != by_rows.pop("result_id")
     assert by_id == by_rows
     for name, extra in (
         ("describe_data", {}),

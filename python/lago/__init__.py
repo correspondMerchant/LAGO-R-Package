@@ -333,7 +333,16 @@ def sensitivity(
     # forwarded baseline `...`).
     call_kwargs["parameter"] = parameter
     call_kwargs["values"] = values
+    return _sensitivity_call(call_kwargs)
 
+
+@_bridge.in_r_context
+def _sensitivity_call(call_kwargs):
+    """``lago_sensitivity()`` called with ``call_kwargs``, as a DataFrame.
+
+    The MCP server calls it with ``object``, a result of
+    ``lago_optimization()``, in place of the data and the arguments.
+    """
     result = _bridge.call_lago("lago_sensitivity", call_kwargs)
     df = _bridge.r_sensitivity_to_df(result)
     # the sweep in plain words, kept with the frame
@@ -410,6 +419,16 @@ def budget(
     call_kwargs.update(kwargs)
     call_kwargs["budget"] = budget
     call_kwargs["n_grid"] = _whole_number(n_grid, "n_grid")
+    return _budget_call(call_kwargs)
+
+
+@_bridge.in_r_context
+def _budget_call(call_kwargs):
+    """``lago_budget()`` called with ``call_kwargs``, as a dict.
+
+    The MCP server calls it with ``object``, a result of
+    ``lago_optimization()``, in place of the data and the arguments.
+    """
     result = _bridge.call_lago("lago_budget", call_kwargs)
     out = _bridge.scalarize_dict(_bridge.r_to_py(result))
     if isinstance(out.get("rec_int"), dict):

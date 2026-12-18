@@ -1,5 +1,7 @@
 # LAGOtrials (development version)
 
+* `optimize` in both MCP servers returns a `result_id`, and the new tools `sensitivity_from_result` and `budget_from_result` take it in place of the data and the model arguments, so an agent does not send them again to sweep an input or search a budget. The servers keep the 20 results made last, and an id they no longer keep gives the new error code `result_unknown`.
+
 * Each tool of the Python MCP server lists an output schema, the JSON Schema of its result, and a result that succeeds comes as structured content that fits it, with the same JSON as text. A client and a model know the fields before they call a tool, and a client can check the result.
 
 * New `lago_code()` gives the R code that computes a result of `lago_optimization()`, `lago_sensitivity()` or `lago_budget()` again, with the arguments the result was made with and without those left at their default. `lago_as_list()` and `lago_to_json()` give it as `r_code`, so the MCP servers and the Python wrapper return it too, and an agent can hand the user code that runs without the agent.

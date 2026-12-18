@@ -38,9 +38,15 @@ take in place of the rows, so an agent sends the rows once.
 \item \code{sensitivity}: how the recommendation moves when one input changes, as
 \code{\link[=lago_sensitivity]{lago_sensitivity()}} gives it.
 \item \code{budget}: the best outcome a budget can buy, as \code{\link[=lago_budget]{lago_budget()}} gives it.
+\item \code{sensitivity_from_result} and \code{budget_from_result}: the same as
+\code{sensitivity} and \code{budget}, for the result of an \code{optimize} call, named
+by the \code{result_id} it returned. They take \code{result_id} in place of the
+data and the model arguments, so those are not sent again. The tools of
+one call of \code{lago_tools()} keep the 20 results made last, and an id they
+do not keep gives the error code \code{result_unknown}.
 }
 
-Each tool takes the data as \code{data_csv}, the path of a CSV file, as
+Each other tool takes the data as \code{data_csv}, the path of a CSV file, as
 \code{data_records}, a list of row objects, or as \code{dataset_id}, the id
 \code{load_data} gave. The tools of one call of \code{lago_tools()} share the data
 \code{load_data} keeps, the 20 data sets used last, while the R session runs.

@@ -284,7 +284,10 @@ There are three ways:
 Call the tools in the order above: `check_settings` before `optimize`. First
 call `load_data` once and pass its `dataset_id` to every later tool instead of
 the rows, and add `include_plot: true` to `optimize`, `sensitivity` or
-`budget` to get the plot as an image. The servers send progress messages
+`budget` to get the plot as an image. `optimize` returns a `result_id`: give
+it to `sensitivity_from_result` or `budget_from_result` to sweep an input or
+search a budget for that result without sending the data and the arguments
+again. The servers send progress messages
 during `sensitivity` and `budget` when the client asks for them, so a call of
 5 to 15 seconds is still working: wait for it and do not call it again. Each
 result has a `warnings` list with the warnings of the package, and a `summary`.
