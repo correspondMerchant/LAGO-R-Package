@@ -284,7 +284,11 @@ There are three ways:
 Call the tools in the order above: `check_settings` before `optimize`. First
 call `load_data` once and pass its `dataset_id` to every later tool instead of
 the rows, and add `include_plot: true` to `optimize`, `sensitivity` or
-`budget` to get the plot as an image. `optimize` returns a `result_id`: give
+`budget` to get the plot as an image. To try the tools without the user's
+data, call `load_data` with `example`, such as `"BB_data"`. The Python server
+also serves the resources `lago://examples` (the example datasets and their
+columns), `lago://help/<function>` (the help page of a function) and
+`lago://error-codes`. `optimize` returns a `result_id`: give
 it to `sensitivity_from_result` or `budget_from_result` to sweep an input or
 search a budget for that result without sending the data and the arguments
 again. The servers send progress messages

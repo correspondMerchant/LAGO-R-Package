@@ -69,11 +69,12 @@ import contextvars
 import functools
 import json
 import math
-from typing import Any
+from typing import Annotated, Any, Literal
 
 import anyio
 
 from mcp.server.fastmcp import Context, FastMCP
+from pydantic import Field
 
 import lago
 from lago import _bridge
@@ -87,7 +88,9 @@ outcome goal or a power goal.
 
 How to use them well:
 1. Call load_data once with the data, and pass the `dataset_id` it returns to
-   every later tool instead of the rows. Then call describe_data, and
+   every later tool instead of the rows. To try the tools without data of
+   your own, call load_data with `example`, one of the example datasets the
+   resource lago://examples lists. Then call describe_data, and
    suggest_settings for starting arguments:
    bounds from the data, grid steps, and the range of goals the model can
    reach. Choose the outcome, the components and their bounds, and any center
@@ -132,9 +135,17 @@ class _StrictFastMCP(FastMCP):
         # tool name -> pydantic model of its arguments, filled by strict_tool()
         self._strict_models = {}
 
-    def strict_tool(self, fn, run):
-        """Register `run` as the tool `fn.__name__`, checked against `fn`'s signature."""
-        self.tool(name=fn.__name__)(run)
+    def strict_tool(self, fn, run, title):
+        """Register `run` as the tool `fn.__name__`, checked against `fn`'s signature.
+
+        Every tool only reads: it changes nothing outside the server, gives the
+        same answer to the same call, and reaches no network. The annotations
+        say so, so a client may let the tools run without asking each time.
+        """
+        from mcp.types import ToolAnnotations
+
+        annotations = ToolAnnotations(title=title, readOnlyHint=True, idempotentHint=True, openWorldHint=False)
+        self.tool(name=fn.__name__, annotations=annotations)(run)
         self._strict_models[fn.__name__] = _argument_model(fn)
 
     async def list_tools(self):
@@ -144,6 +155,10 @@ class _StrictFastMCP(FastMCP):
         for t in tools:
             if t.name in self._strict_models:
                 t.inputSchema = {**t.inputSchema, "additionalProperties": False}
+            # the title at the top level too, where MCP 2025-06-18 puts it
+            # (a version of the SDK before 1.10 has no field for it)
+            if t.annotations is not None and t.annotations.title and "title" in type(t).model_fields:
+                t.title = t.annotations.title
             # the fields of a result that succeeds, see output_schemas.py
             if t.name in OUTPUT_SCHEMAS:
                 t.outputSchema = OUTPUT_SCHEMAS[t.name]
@@ -293,6 +308,10 @@ mcp = _StrictFastMCP("lago", instructions=INSTRUCTIONS)
 # goes when a new one would make more than _MAX_DATASETS.
 _DATASETS: "collections.OrderedDict[str, Any]" = collections.OrderedDict()
 _MAX_DATASETS = 20
+# the example datasets of the R package, as utils::data(package = "LAGOtrials")
+# lists them
+_Example = Literal["BB_data", "BB_proportions", "main_pulesa_data", "new_pulesa_data"]
+_EXAMPLES = _Example.__args__
 
 
 def _dataset(dataset_id):
@@ -763,11 +782,15 @@ def _describe(df):
 # --------------------------------------------------------------------------
 # Tool: load_data
 # --------------------------------------------------------------------------
-def load_data(data_csv: str | None = None, data_records: list[dict] | None = None) -> Any:
+def load_data(
+    data_csv: str | None = None, data_records: list[dict] | None = None, example: _Example | None = None,
+) -> Any:
     """Load a dataset once, and get a `dataset_id` to use in place of the data.
 
-    Provide EXACTLY ONE of `data_csv` (a path to a CSV file) or `data_records`
-    (a list of row dicts). The server keeps the data while it runs, so every
+    Provide EXACTLY ONE of `data_csv` (a path to a CSV file), `data_records`
+    (a list of row dicts) or `example` (the name of an example dataset of the
+    package, which the resource lago://examples describes). The server keeps
+    the data while it runs, so every
     later tool call can pass `dataset_id` instead of sending the rows again,
     which saves tokens and time. Loading the same data again gives the same id.
     The server keeps the 20 datasets used last. Returns `dataset_id`, and the
@@ -777,7 +800,18 @@ def load_data(data_csv: str | None = None, data_records: list[dict] | None = Non
     import hashlib
 
     try:
-        df = _resolve_data(data_csv, data_records)
+        if example is None:
+            df = _resolve_data(data_csv, data_records)
+        else:
+            given = [name for name, val in (("data_csv", data_csv), ("data_records", data_records)) if val is not None]
+            if given:
+                raise _Refusal(
+                    "data_given_twice",
+                    "provide exactly one of `data_csv`, `data_records` or `example`; `example` and "
+                    + " and ".join(f"`{g}`" for g in given) + " were given.",
+                    "example", "Give the data one way only.",
+                )
+            df = _example_frame(example)
         digest = hashlib.sha256(df.to_csv(index=False).encode("utf-8")).hexdigest()[:12]
         dataset_id = f"ds_{digest}"
         _DATASETS[dataset_id] = df
@@ -1365,6 +1399,201 @@ budget_from_result.__doc__ = budget_from_result.__doc__.format(refusal=REFUSAL_D
 
 
 # --------------------------------------------------------------------------
+# Resources: the example datasets, help pages and error codes of the package
+# --------------------------------------------------------------------------
+# the help pages served as resources, those of the functions the tools run
+_HELP_TOPICS = ("lago_optimization", "lago_check_settings", "lago_suggest_settings", "lago_sensitivity", "lago_budget")
+
+# The text of one resource, from the installed R package: a help page as plain
+# text, an example dataset or its first rows as CSV, or JSON of the example
+# datasets or of the error codes.
+_RESOURCE_R = """function(kind, name) {
+  op <- options(useFancyQuotes = FALSE, width = 80)
+  on.exit(options(op))
+  # only the library of the package, so an empty library on the path gives no warning
+  lib <- dirname(find.package("LAGOtrials"))
+  example <- function(name) {
+    e <- new.env()
+    utils::data(list = name, package = "LAGOtrials", lib.loc = lib, envir = e)
+    e[[name]]
+  }
+  csv <- function(x) {
+    paste(utils::capture.output(utils::write.csv(x, row.names = FALSE)), collapse = "\\n")
+  }
+  switch(kind,
+    help = {
+      rd <- tools::Rd_db("LAGOtrials")[[paste0(name, ".Rd")]]
+      text <- utils::capture.output(tools::Rd2txt(rd, out = "", options = list(underline_titles = FALSE)))
+      paste(text, collapse = "\\n")
+    },
+    csv = csv(example(name)),
+    preview = csv(utils::head(example(name), 10)),
+    examples = {
+      items <- utils::data(package = "LAGOtrials", lib.loc = lib)$results
+      jsonlite::toJSON(lapply(seq_len(nrow(items)), function(i) {
+        x <- example(items[i, "Item"])
+        list(
+          name = items[i, "Item"], title = items[i, "Title"],
+          n_rows = nrow(x), n_columns = ncol(x), columns = I(names(x))
+        )
+      }), auto_unbox = TRUE)
+    },
+    error_codes = jsonlite::toJSON(lago_error_codes()),
+    stop("no resource of kind ", kind)
+  )
+}"""
+
+
+@_bridge.in_r_context
+def _resource_text(kind, name=""):
+    """The text of one resource, from R. The worker runs it."""
+    s = _bridge._ensure()
+    if "resource_text" not in s:
+        s["resource_text"] = s["ro"].r(_RESOURCE_R)
+    return str(s["resource_text"](kind, name)[0])
+
+
+# the text of each resource read so far, by (kind, name): the package does not
+# change while the server runs
+_RESOURCE_TEXT: dict = {}
+
+
+def _read_resource(kind, name=""):
+    """The text of one resource, which the R worker reads the first time."""
+    key = (kind, name)
+    if key not in _RESOURCE_TEXT:
+        out = _WORKER.call("_resource_text", {"kind": kind, "name": name})
+        if not isinstance(out, str):
+            raise RuntimeError((out or {}).get("error") or "the R worker gave no text")
+        _RESOURCE_TEXT[key] = out
+    return _RESOURCE_TEXT[key]
+
+
+def _example_frame(name):
+    """An example dataset of the package as a DataFrame, read as a CSV file of it would be."""
+    import io
+
+    import pandas as pd
+
+    if name not in _EXAMPLES:
+        raise _Refusal(
+            "argument_invalid",
+            f"`example` {name!r} is not an example dataset of the package. They are: {', '.join(_EXAMPLES)}.",
+            "example", "Give the name of one of the example datasets.",
+        )
+    return pd.read_csv(io.StringIO(_read_resource("csv", name)))
+
+
+def _examples_json():
+    """The example datasets: each one's name, title, size and columns, and how to load it."""
+    items = json.loads(_read_resource("examples"))
+    for item in items:
+        item["uri"] = f"lago://examples/{item['name']}"
+        item["load"] = {"tool": "load_data", "arguments": {"example": item["name"]}}
+    return json.dumps(items, indent=2)
+
+
+def _example_text(name):
+    """One example dataset: how to load it, its help page, and its first rows."""
+    return (
+        f"Example dataset {name} of the LAGOtrials R package. To use it, call load_data with "
+        f'example="{name}", and pass the dataset_id it returns to the other tools.\n\n'
+        + _read_resource("help", name)
+        + "\n\nIts first 10 rows, as CSV:\n\n"
+        + _read_resource("preview", name)
+        + "\n"
+    )
+
+
+def _add_resources(server):
+    """Register the resources: the example datasets, the help pages and the error codes."""
+
+    def reader(name, text, *args):
+        # FastMCP names the reader after its function, and reads it from a thread
+        async def read():
+            return await anyio.to_thread.run_sync(text, *args)
+
+        read.__name__ = name
+        return read
+
+    server.resource(
+        "lago://examples", name="examples", mime_type="application/json",
+        description="The example datasets of the package: the name, title, size and columns of each, and how to load it.",
+    )(reader("examples", _examples_json))
+    for name in _EXAMPLES:
+        server.resource(
+            f"lago://examples/{name}", name=name, mime_type="text/plain",
+            description=f"The example dataset {name}: its help page, with what each column holds, and its first 10 rows.",
+        )(reader(name, _example_text, name))
+    for topic in _HELP_TOPICS:
+        server.resource(
+            f"lago://help/{topic}", name=topic, mime_type="text/plain",
+            description=f"The help page of the R function {topic}(), with every argument and what it returns.",
+        )(reader(topic, _read_resource, "help", topic))
+    server.resource(
+        "lago://error-codes", name="error_codes", mime_type="application/json",
+        description="Every error code the package and the server give, with what each one means.",
+    )(reader("error_codes", _read_resource, "error_codes"))
+
+
+# --------------------------------------------------------------------------
+# Prompts: the usual tasks, step by step, for a user to pick in the client
+# --------------------------------------------------------------------------
+_DataArg = Annotated[str, Field(description="The data: the path of a CSV file, or the name of an example dataset. Leave it out to be asked.")]
+_OutcomeArg = Annotated[str, Field(description="The name of the outcome column. Leave it out to choose it from the data.")]
+
+
+def design_next_stage(
+    data: _DataArg = "",
+    outcome: _OutcomeArg = "",
+    goal: Annotated[str, Field(description="The outcome goal or the power goal, in words. Leave it out to be asked.")] = "",
+) -> str:
+    """Recommend the intervention package for the next stage of a LAGO trial, from the data of the stages so far."""
+    return f"""Use the lago tools to recommend the intervention package for the next stage of my LAGO trial.
+
+Data: {data or "ask me for it. To try the tools, I can use an example dataset that lago://examples lists"}.
+Outcome: {outcome or "choose it from what describe_data reports, and check it with me"}.
+Goal: {goal or "ask me for the outcome goal or the power goal"}.
+
+1. Call load_data once, and use the dataset_id it returns from then on. Then call describe_data and suggest_settings.
+2. Ask me for the cost of each component, and for anything else you cannot read from the data. Do not make costs up.
+3. Call check_settings with the arguments you plan to give optimize. Fix what it reports, and check again until `ok` is true.
+4. Call optimize. Report the recommended package, its cost, the estimated outcome with its interval, and every entry of `warnings`. Say so if `shrinking_method_used` is true.
+5. Give me `r_code` and `about`, so I can run the analysis myself and cite it.
+6. Offer to show how the recommendation moves with sensitivity_from_result, or what a budget buys with budget_from_result, using the result_id."""
+
+
+def check_my_settings(data: _DataArg = "", outcome: _OutcomeArg = "") -> str:
+    """Choose and check the settings of a LAGO analysis, without running the optimization yet."""
+    return f"""Use the lago tools to help me choose the settings of a LAGO analysis. Do not run optimize.
+
+Data: {data or "ask me for it"}.
+Outcome: {outcome or "choose it from what describe_data reports, and check it with me"}.
+
+1. Call load_data once, and use the dataset_id it returns from then on. Then call describe_data and suggest_settings.
+2. Explain each setting suggest_settings gives, and ask me for the costs and the goal.
+3. Call check_settings, explain each problem it reports with its `fix`, and check again until `ok` is true.
+4. Show me the final arguments, ready for optimize."""
+
+
+def explore_result(
+    result_id: Annotated[str, Field(description="The result_id that optimize returned.")],
+    question: Annotated[str, Field(description="What to find out, such as a change of one input or a budget. Leave it out to be asked.")] = "",
+) -> str:
+    """Answer a what-if question about a recommendation that optimize gave, from its result_id."""
+    return f"""Use the lago tools to answer a what-if question about the recommendation with result_id {result_id}.
+
+Question: {question or "ask me what I want to find out"}.
+
+- For a change of one input, such as the outcome goal or a cost, call sensitivity_from_result with the result_id, the parameter and its values.
+- For the best outcome a budget buys, call budget_from_result with the result_id and the budget.
+- Report the numbers with every entry of `warnings`. If the server no longer keeps the result, call optimize again."""
+
+
+_PROMPTS = (design_next_stage, check_my_settings, explore_result)
+
+
+# --------------------------------------------------------------------------
 # The R worker: the process that runs the tools for the server
 # --------------------------------------------------------------------------
 def _watch_parent(parent_pid, interval=1.0):
@@ -1446,7 +1675,7 @@ def _worker_main(conn, parent_pid=None):
         import threading
 
         threading.Thread(target=_watch_parent, args=(parent_pid,), daemon=True).start()
-    tools = {fn.__name__: fn for fn in _WORKER_TOOLS}
+    tools = {fn.__name__: fn for fn in (*_WORKER_TOOLS, _resource_text)}
     while True:
         try:
             name, kwargs = conn.recv()
@@ -1660,8 +1889,11 @@ def _with_plot(out):
 
 
 async def _run_load_data(**kwargs):
-    """load_data as FastMCP runs it: in the server process, which keeps the data."""
-    out = load_data(**kwargs)
+    """load_data as FastMCP runs it: in the server process, which keeps the data.
+
+    It runs in a thread, as an example dataset comes from the R worker.
+    """
+    out = await anyio.to_thread.run_sync(functools.partial(load_data, **kwargs))
     if isinstance(out, dict) and "error" in out:
         return _error_result(out)
     return _structured(out)
@@ -1690,14 +1922,29 @@ def _validation_message(exc, tool_name):
     return f"the arguments do not fit {tool_name}. " + " ".join(problems)
 
 
-mcp.strict_tool(load_data, functools.wraps(load_data)(_run_load_data))
+# the title of each tool, for a person to read in the client
+_TOOL_TITLES = {
+    "load_data": "Load a dataset",
+    "describe_data": "Describe a dataset",
+    "suggest_settings": "Suggest settings",
+    "check_settings": "Check settings",
+    "optimize": "Recommend an intervention package",
+    "sensitivity": "Sensitivity analysis",
+    "budget": "Best outcome within a budget",
+    "sensitivity_from_result": "Sensitivity analysis of a kept result",
+    "budget_from_result": "Best outcome within a budget, from a kept result",
+}
+mcp.strict_tool(load_data, functools.wraps(load_data)(_run_load_data), _TOOL_TITLES["load_data"])
 # the tools the R worker runs
 _WORKER_TOOLS = (
     describe_data, suggest_settings, check_settings, optimize, sensitivity, budget,
     sensitivity_from_result, budget_from_result,
 )
 for _fn in _WORKER_TOOLS:
-    mcp.strict_tool(_fn, _run_in_worker(_fn))
+    mcp.strict_tool(_fn, _run_in_worker(_fn), _TOOL_TITLES[_fn.__name__])
+_add_resources(mcp)
+for _fn in _PROMPTS:
+    mcp.prompt(name=_fn.__name__, description=_fn.__doc__)(_fn)
 
 
 def _on_sigterm(signum, frame):

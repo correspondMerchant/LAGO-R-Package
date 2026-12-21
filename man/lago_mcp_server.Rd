@@ -39,7 +39,10 @@ With Claude Code, run this in a terminal instead:
 \if{html}{\out{<div class="sourceCode">}}\preformatted{claude mcp add lago -- Rscript -e "LAGOtrials::lago_mcp_server()"
 }\if{html}{\out{</div>}}
 
-The server needs the ellmer and mcptools packages.
+The server needs the ellmer and mcptools packages. It serves tools only.
+The Python server also serves prompts, and the example datasets, help
+pages and error codes as resources, as mcptools serves no prompts or
+resources.
 
 When the client asks for progress, by sending a progress token with a tool
 call, the server sends progress messages while \code{sensitivity} and \code{budget}

@@ -139,6 +139,12 @@ messages during `sensitivity` and `budget`, when the client asks for them, so
 a slow call shows that it is still working. `optimize` returns a
 `result_id`, which the tools `sensitivity_from_result` and
 `budget_from_result` take in place of the data and the arguments.
+`load_data` also takes `example`, such as `"BB_data"`, to load an example
+dataset of the package and try the tools without data of your own. Each tool
+is marked as read only, so a client may run it without asking each time. The
+Python server, and so the Docker image, also serves the example datasets, the
+help pages and the error codes as resources, and has prompts for the usual
+tasks, such as `design_next_stage`.
 
 ## From Python, and the MCP server
 
