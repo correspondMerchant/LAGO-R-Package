@@ -21,13 +21,14 @@ mcp_args <- list(
 
 # the fields of a result that a tool and a direct call share, without the
 # summary, whose rounded numbers could differ in the last digit
-mcp_core <- function(x) x[setdiff(names(x), c("summary", "warnings"))]
+mcp_core <- function(x) x[setdiff(names(x), c("summary", "warnings", "result_id"))]
 
-test_that("lago_tools() gives the seven tools, each with a description", {
+test_that("lago_tools() gives the nine tools, each with a description", {
   tools <- lago_tools()
+  from_result <- c("sensitivity_from_result", "budget_from_result")
   expected <- c(
     "load_data", "describe_data", "suggest_settings", "check_settings", "optimize",
-    "sensitivity", "budget"
+    "sensitivity", "budget", from_result
   )
   expect_named(tools, expected)
   expect_identical(unname(vapply(tools, function(t) t@name, character(1))), expected)
@@ -35,11 +36,13 @@ test_that("lago_tools() gives the seven tools, each with a description", {
     expect_true(inherits(t, "ellmer::ToolDef"))
     expect_true(nzchar(t@description))
     expect_match(t@description, "load_data, describe_data, suggest_settings, check_settings, then optimize", fixed = TRUE)
-    expect_true(all(c("data_csv", "data_records") %in% names(t@arguments@properties)))
-    expect_identical("dataset_id" %in% names(t@arguments@properties), t@name != "load_data")
+    takes_data <- !t@name %in% from_result
+    expect_identical(all(c("data_csv", "data_records") %in% names(t@arguments@properties)), takes_data)
+    expect_identical("dataset_id" %in% names(t@arguments@properties), takes_data && t@name != "load_data")
+    expect_identical("result_id" %in% names(t@arguments@properties), !takes_data)
     expect_identical(
       "include_plot" %in% names(t@arguments@properties),
-      t@name %in% c("optimize", "sensitivity", "budget")
+      t@name %in% c("optimize", "sensitivity", "budget", from_result)
     )
     descriptions <- vapply(t@arguments@properties, function(p) p@description, character(1))
     expect_true(all(nzchar(descriptions)))
@@ -273,7 +276,7 @@ test_that("load_data keeps the data, and every tool takes its dataset_id", {
   costs <- list(unit_costs = c(4, 6), outcome_goal = 25, include_confidence_set = FALSE)
   by_id <- from_json(do.call(tools$optimize, c(mcp_args, costs, list(dataset_id = id))))
   by_rows <- from_json(do.call(tools$optimize, c(mcp_args, costs, list(data_records = rows))))
-  expect_identical(by_id, by_rows)
+  expect_identical(mcp_core(by_id), mcp_core(by_rows))
   suggested <- from_json(tools$suggest_settings(dataset_id = id, outcome_name = "mpg"))
   expect_identical(suggested$kind, "lago_suggestion")
 })
@@ -324,8 +327,8 @@ test_that("include_plot returns the plot as a PNG image beside the JSON", {
   png <- jsonlite::base64_dec(out[[2]]@data)
   expect_identical(png[1:4], as.raw(c(0x89, 0x50, 0x4e, 0x47)))
   plain <- from_json(do.call(tools$optimize, args))
-  expect_identical(from_json(out[[1]]@text), plain)
-  expect_identical(from_json(do.call(tools$optimize, c(args, include_plot = FALSE))), plain)
+  expect_identical(mcp_core(from_json(out[[1]]@text)), mcp_core(plain))
+  expect_identical(mcp_core(from_json(do.call(tools$optimize, c(args, include_plot = FALSE)))), mcp_core(plain))
   swept <- do.call(tools$sensitivity, c(
     args[names(args) != "confidence_set_grid_step_size"],
     list(parameter = "outcome_goal", values = c(21, 22), include_plot = TRUE)
@@ -463,4 +466,50 @@ test_that("with data_csv, r_code reads the same file and gives the same result",
   # with the rows, the code says what data is
   rows <- from_json(do.call(lago_tools()$optimize, c(args, list(data_records = mcp_rows(mtcars)))))
   expect_match(rows$r_code, "# `data` is the data frame of the analysis", fixed = TRUE)
+})
+
+test_that("optimize gives a result_id the from-result tools run from", {
+  tools <- lago_tools()
+  rows <- mcp_rows(mtcars)
+  args <- c(mcp_args, list(unit_costs = c(4, 6), outcome_goal = 22))
+  opt <- from_json(do.call(tools$optimize, c(args, list(data_records = rows, include_confidence_set = FALSE))))
+  expect_identical(opt$result_id, "res_000001")
+  swept <- from_json(tools$sensitivity_from_result(
+    result_id = opt$result_id, parameter = "outcome_goal", values = c(21, 23)
+  ))
+  direct <- from_json(do.call(tools$sensitivity, c(args, list(
+    data_records = rows, parameter = "outcome_goal", values = c(21, 23)
+  ))))
+  expect_identical(swept$runs, direct$runs)
+  expect_match(swept$r_code, "result <- lago_sensitivity(", fixed = TRUE)
+  args$outcome_goal <- NULL
+  bought <- from_json(tools$budget_from_result(result_id = opt$result_id, budget = 150, n_grid = 5L))
+  direct <- from_json(do.call(tools$budget, c(args, list(data_records = rows, budget = 150, n_grid = 5L))))
+  expect_identical(bought$recommendation, direct$recommendation)
+  expect_identical(bought$frontier, direct$frontier)
+  # the default grid, and a plot
+  plotted <- tools$budget_from_result(result_id = opt$result_id, budget = 150, include_plot = TRUE)
+  expect_true(inherits(plotted[[2]], "ellmer::ContentImageInline"))
+  expect_identical(length(from_json(plotted[[1]]@text)$frontier) > 5, TRUE)
+})
+
+test_that("a result_id the tools do not keep gives result_unknown", {
+  tools <- lago_tools()
+  out <- from_json(tools$sensitivity_from_result(result_id = "res_9", parameter = "outcome_goal", values = 1))
+  expect_identical(out$code, "result_unknown")
+  expect_identical(out$argument, "result_id")
+  expect_match(out$error, "It keeps: none.", fixed = TRUE)
+  expect_match(out$fix, "optimize", fixed = TRUE)
+  expect_identical(from_json(tools$budget_from_result(result_id = 1, budget = 1))$code, "argument_invalid")
+  # the tools keep the 20 results made last, and using one keeps it longer
+  store <- .lago_mcp_store()
+  ids <- vapply(1:21, function(i) .lago_mcp_keep_result(store, i), character(1))
+  expect_false(ids[1] %in% names(store$results))
+  expect_identical(.lago_mcp_kept_result(store, ids[2]), 2L)
+  .lago_mcp_keep_result(store, 22L)
+  expect_true(ids[2] %in% names(store$results))
+  expect_false(ids[3] %in% names(store$results))
+  expect_identical(.lago_mcp_keep_result(store, 23L), "res_000023")
+  e <- expect_error(.lago_mcp_kept_result(store, "res_x"), class = "lago_error_result_unknown")
+  expect_match(conditionMessage(e), "It keeps: res_000005, ", fixed = TRUE)
 })

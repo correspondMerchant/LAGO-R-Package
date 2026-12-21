@@ -23,8 +23,14 @@
 #' * `sensitivity`: how the recommendation moves when one input changes, as
 #'   [lago_sensitivity()] gives it.
 #' * `budget`: the best outcome a budget can buy, as [lago_budget()] gives it.
+#' * `sensitivity_from_result` and `budget_from_result`: the same as
+#'   `sensitivity` and `budget`, for the result of an `optimize` call, named
+#'   by the `result_id` it returned. They take `result_id` in place of the
+#'   data and the model arguments, so those are not sent again. The tools of
+#'   one call of `lago_tools()` keep the 20 results made last, and an id they
+#'   do not keep gives the error code `result_unknown`.
 #'
-#' Each tool takes the data as `data_csv`, the path of a CSV file, as
+#' Each other tool takes the data as `data_csv`, the path of a CSV file, as
 #' `data_records`, a list of row objects, or as `dataset_id`, the id
 #' `load_data` gave. The tools of one call of `lago_tools()` share the data
 #' `load_data` keeps, the 20 data sets used last, while the R session runs.
@@ -133,7 +139,11 @@ lago_tools <- function(json_text = FALSE) {
     optimize = .lago_mcp_tool(
       "optimize", .lago_mcp_optimize_text, types[c(model_args, goal_args, set_args, plot_args)],
       function(args) {
-        .lago_mcp_result(do.call(lago_optimization, c(.lago_mcp_args(args, store), quiet = TRUE)), args)
+        result <- do.call(lago_optimization, c(.lago_mcp_args(args, store), quiet = TRUE))
+        # set as a field, since c() would drop the plot the value carries
+        value <- .lago_mcp_result(result, args)
+        value$result_id <- .lago_mcp_keep_result(store, result)
+        value
       }
     ),
     sensitivity = .lago_mcp_tool(
@@ -146,6 +156,27 @@ lago_tools <- function(json_text = FALSE) {
       "budget", .lago_mcp_budget_text, types[c(model_args, "budget", "n_grid", plot_args)],
       function(args) {
         .lago_mcp_result(do.call(lago_budget, c(.lago_mcp_args(args, store), quiet = TRUE)), args)
+      }
+    ),
+    sensitivity_from_result = .lago_mcp_tool(
+      "sensitivity_from_result", .lago_mcp_sensitivity_from_text, types[c("result_id", "parameter", "values", plot_args)],
+      function(args) {
+        result <- lago_sensitivity(
+          .lago_mcp_kept_result(store, args$result_id),
+          parameter = args$parameter, values = unlist(args$values), quiet = TRUE
+        )
+        .lago_mcp_result(result, args)
+      }
+    ),
+    budget_from_result = .lago_mcp_tool(
+      "budget_from_result", .lago_mcp_budget_from_text, types[c("result_id", "budget", "n_grid", plot_args)],
+      function(args) {
+        n_grid <- if (is.null(args$n_grid)) 25L else args$n_grid
+        result <- lago_budget(
+          .lago_mcp_kept_result(store, args$result_id),
+          budget = args$budget, n_grid = n_grid, quiet = TRUE
+        )
+        .lago_mcp_result(result, args)
       }
     )
   )
@@ -405,10 +436,47 @@ lago_mcp_server <- function() {
 .lago_mcp_store <- function() {
   store <- new.env(parent = emptyenv())
   store$data <- list()
+  store$results <- list()
   store
 }
 
 .lago_mcp_max_datasets <- 20L
+
+# keep a result of optimize in the store and give its id. The ids count up,
+# so they draw no random numbers, which would move the seed of the session.
+# The oldest result goes when there would be more than
+# .lago_mcp_max_datasets.
+.lago_mcp_keep_result <- function(store, result) {
+  store$n_results <- (if (is.null(store$n_results)) 0L else store$n_results) + 1L
+  id <- sprintf("res_%06d", store$n_results)
+  store$results[[id]] <- result
+  while (length(store$results) > .lago_mcp_max_datasets) store$results[[1]] <- NULL
+  id
+}
+
+# the result kept under an id, or a result_unknown error that names the ids
+# kept
+.lago_mcp_kept_result <- function(store, id) {
+  if (!is.character(id) || length(id) != 1 || is.na(id)) {
+    lago_abort("argument_invalid",
+      "'result_id' must be the text optimize returned, such as \"res_000001\".",
+      argument = "result_id",
+      fix = "Give the result_id optimize returned."
+    )
+  }
+  if (!id %in% names(store$results)) {
+    kept <- if (length(store$results) == 0) "none" else paste(names(store$results), collapse = ", ")
+    lago_abort("result_unknown",
+      paste0("'result_id' \"", id, "\" is not a result this server keeps. It keeps: ", kept, "."),
+      argument = "result_id",
+      fix = "Call optimize again and use the result_id it returns."
+    )
+  }
+  result <- store$results[[id]]
+  store$results[[id]] <- NULL
+  store$results[[id]] <- result
+  result
+}
 
 # keep a data frame in the store and give its id, which is the same for the
 # same data. The oldest goes when there would be more than
@@ -618,6 +686,10 @@ lago_mcp_server <- function() {
       "The id load_data returned for the data. Give it in place of data_csv or",
       "data_records, so the rows are sent once."
     ), required = FALSE),
+    result_id = ellmer::type_string(paste(
+      "The result_id optimize returned. The tool runs from that result, with",
+      "its data and arguments, so they are not sent again."
+    )),
     include_plot = flag(paste(
       "Whether to also return the plot of the result as a PNG image beside the",
       "JSON. Default false. When there is nothing to plot, plot_note says why."
@@ -780,9 +852,11 @@ lago_mcp_server <- function() {
   "reach the goal. Give the outcome, the components with their bounds, the",
   "costs as exactly one of cost_list_of_vectors and unit_costs, and",
   "outcome_goal or power_goal. Call check_settings first. It returns JSON",
-  "with summary, inputs, recommendation (interventions by component, cost,",
-  "estimated_outcome, outcome_ci, goal, goal_reached and",
-  "shrinking_method_used), confidence_set, model and warnings. Report every",
+  "with result_id, summary, inputs, recommendation (interventions by",
+  "component, cost, estimated_outcome, outcome_ci, goal, goal_reached and",
+  "shrinking_method_used), confidence_set, model and warnings. Give result_id",
+  "to sensitivity_from_result or budget_from_result, so the data and the",
+  "arguments are not sent again. Report every",
   "warning with the numbers. When shrinking_method_used is true, the goal",
   "cannot be reached within the bounds, so say so."
 )
@@ -793,6 +867,18 @@ lago_mcp_server <- function() {
   "values. It returns JSON with summary, parameter, components and runs, one",
   "entry per value with its status, interventions, cost, estimated_outcome,",
   "shrinking_method_used, error_message and error_code, and warnings."
+)
+
+.lago_mcp_sensitivity_from_text <- paste(
+  "Sweep one input of a result of optimize, by its result_id, without sending",
+  "the data and the arguments again. It takes result_id, parameter and",
+  "values, and returns what sensitivity returns."
+)
+
+.lago_mcp_budget_from_text <- paste(
+  "Find the best outcome a budget can buy for a result of optimize, by its",
+  "result_id, without sending the data and the arguments again. It takes",
+  "result_id, budget and n_grid, and returns what budget returns."
 )
 
 .lago_mcp_budget_text <- paste(

@@ -11,6 +11,7 @@
     "data_csv_unreadable",
     "data_given_twice",
     "dataset_unknown",
+    "result_unknown",
     "total_column_missing",
     "treatment_value_missing",
     "unknown_tool"
@@ -22,6 +23,7 @@
     "The file named by data_csv does not exist, or is a folder.",
     "More than one of data_csv, data_records and dataset_id was given.",
     "A dataset_id names no dataset the MCP server keeps, so load the data again.",
+    "A result_id names no result the MCP server keeps, so run optimize again.",
     "A successes column was named without the total column it is divided by.",
     "A group column was named without the treatment value that marks treated rows.",
     "An MCP tool call names a tool the server does not have."

@@ -98,6 +98,9 @@ How to use them well:
    check again until `ok` is true.
 3. Call optimize for the recommendation. Use sensitivity to show how it moves
    when one input changes, and budget to find the best outcome a budget buys.
+   optimize returns a `result_id`: give it to sensitivity_from_result or
+   budget_from_result to run from that result without sending the data and
+   the arguments again.
 4. Report every entry of `warnings` together with the numbers. They are the
    package's own caveats, such as a model component with no clear effect or a
    recommendation outside the data. Do not report a number without them.
@@ -910,6 +913,7 @@ def optimize(
             out["confidence_set"] = _records(cs)
         out["summary"] = res.get("summary")
         out["warnings"] = warned
+        out["result_id"] = _keep_result(res["_r_object"])
         out.update(_bridge.provenance(res["_r_object"]))
         if include_plot:
             _add_plot(out, res["_r_object"])
@@ -1152,11 +1156,7 @@ def sensitivity(
                 quiet=True,
                 **extra,
             )
-        out = {"runs": _records(df), "summary": df.attrs.get("summary"), "warnings": warned}
-        out.update(_bridge.provenance(_bridge.last_result()))
-        if include_plot:
-            _add_plot(out, _bridge.last_result())
-        return out
+        return _sensitivity_out(df, warned, include_plot)
     except Exception as exc:  # noqa: BLE001 - surface a clean message, not a crash
         return _error(exc, locals().get("warned"))
 
@@ -1239,27 +1239,129 @@ def budget(
                 quiet=True,
                 **extra,
             )
-        frontier = res.get("frontier")
-        out = {
-            "budget": _finite(res["budget"]),
-            "feasible": bool(res["feasible"]),
-            "binding": bool(res["binding"]),
-            "rec_int": [_finite(v) for v in res["rec_int"]],
-            "rec_int_cost": _finite(res["rec_int_cost"]),
-            "est_outcome": _finite(res["est_outcome"]),
-            "outcome_goal": _finite(res["outcome_goal"]),
-            "frontier": _records(frontier) if hasattr(frontier, "to_dict") else [],
-            "run_error": res.get("run_error"),
-            "summary": res.get("summary"),
-            "run_error_code": res.get("run_error_code"),
-            "warnings": warned,
-        }
-        out.update(_bridge.provenance(_bridge.last_result()))
-        if include_plot:
-            _add_plot(out, _bridge.last_result())
-        return out
+        return _budget_out(res, warned, include_plot)
     except Exception as exc:  # noqa: BLE001 - surface a clean message, not a crash
         return _error(exc, locals().get("warned"))
+
+
+def _budget_out(res, warned, include_plot):
+    """The result of budget and budget_from_result, from the dict of lago.budget()."""
+    frontier = res.get("frontier")
+    out = {
+        "budget": _finite(res["budget"]),
+        "feasible": bool(res["feasible"]),
+        "binding": bool(res["binding"]),
+        "rec_int": [_finite(v) for v in res["rec_int"]],
+        "rec_int_cost": _finite(res["rec_int_cost"]),
+        "est_outcome": _finite(res["est_outcome"]),
+        "outcome_goal": _finite(res["outcome_goal"]),
+        "frontier": _records(frontier) if hasattr(frontier, "to_dict") else [],
+        "run_error": res.get("run_error"),
+        "summary": res.get("summary"),
+        "run_error_code": res.get("run_error_code"),
+        "warnings": warned,
+    }
+    out.update(_bridge.provenance(_bridge.last_result()))
+    if include_plot:
+        _add_plot(out, _bridge.last_result())
+    return out
+
+
+def _sensitivity_out(df, warned, include_plot):
+    """The result of sensitivity and sensitivity_from_result, from the DataFrame of the sweep."""
+    out = {"runs": _records(df), "summary": df.attrs.get("summary"), "warnings": warned}
+    out.update(_bridge.provenance(_bridge.last_result()))
+    if include_plot:
+        _add_plot(out, _bridge.last_result())
+    return out
+
+
+# --------------------------------------------------------------------------
+# Results by id: optimize keeps its R result in the R worker, and the tools
+# below run from it, so the data and the arguments are not sent again. The
+# oldest goes when a new one would make more than _MAX_RESULTS. A worker that
+# stops, as after a cancelled call, keeps none.
+# --------------------------------------------------------------------------
+_RESULTS: "collections.OrderedDict[str, Any]" = collections.OrderedDict()
+_MAX_RESULTS = 20
+
+
+def _keep_result(result):
+    """Keep an R result of lago_optimization() and give its id."""
+    import uuid
+
+    result_id = f"res_{uuid.uuid4().hex[:12]}"
+    _RESULTS[result_id] = result
+    while len(_RESULTS) > _MAX_RESULTS:
+        _RESULTS.popitem(last=False)
+    return result_id
+
+
+def _kept_result(result_id):
+    """The R result kept under ``result_id``, or a refusal naming the ids kept."""
+    if result_id not in _RESULTS:
+        kept = ", ".join(_RESULTS) or "none"
+        raise _Refusal(
+            "result_unknown",
+            f"`result_id` {result_id!r} is not a result this server keeps. It keeps: {kept}.",
+            "result_id", "Call optimize again and use the result_id it returns.",
+        )
+    _RESULTS.move_to_end(result_id)
+    return _RESULTS[result_id]
+
+
+def sensitivity_from_result(
+    result_id: str,
+    parameter: str,
+    values: list[float],
+    include_plot: bool = False,
+) -> Any:
+    """Sweep one input of a result of optimize, without sending the data and the arguments again.
+
+    `result_id` is the id optimize returned. The sweep uses the data and the
+    arguments of that result, and `parameter` and `values` as sensitivity
+    takes them. It returns what sensitivity returns. `include_plot` true also
+    returns the plot of the sweep as a PNG image. The server keeps the 20
+    results made last, while its R worker runs. An id it does not keep gives
+    the error code `result_unknown`: call optimize again. {refusal}
+    """
+    try:
+        obj = _kept_result(result_id)
+        with collect_warnings() as warned:
+            df = lago._sensitivity_call({"object": obj, "parameter": parameter, "values": values, "quiet": True})
+        return _sensitivity_out(df, warned, include_plot)
+    except Exception as exc:  # noqa: BLE001 - surface a clean message, not a crash
+        return _error(exc, locals().get("warned"))
+
+
+def budget_from_result(
+    result_id: str,
+    budget: float,
+    n_grid: int = 25,
+    include_plot: bool = False,
+) -> Any:
+    """Find the best outcome a budget can buy for a result of optimize, without sending the data and the arguments again.
+
+    `result_id` is the id optimize returned. The search uses the data and the
+    arguments of that result, with `budget` and `n_grid` as budget takes them,
+    and returns what budget returns. `include_plot` true also returns the plot
+    of the frontier as a PNG image. The server keeps the 20 results made
+    last, while its R worker runs. An id it does not keep gives the error
+    code `result_unknown`: call optimize again. {refusal}
+    """
+    try:
+        obj = _kept_result(result_id)
+        with collect_warnings() as warned:
+            res = lago._budget_call({
+                "object": obj, "budget": budget, "n_grid": lago._whole_number(n_grid, "n_grid"), "quiet": True,
+            })
+        return _budget_out(res, warned, include_plot)
+    except Exception as exc:  # noqa: BLE001 - surface a clean message, not a crash
+        return _error(exc, locals().get("warned"))
+
+
+sensitivity_from_result.__doc__ = sensitivity_from_result.__doc__.format(refusal=REFUSAL_DOC)
+budget_from_result.__doc__ = budget_from_result.__doc__.format(refusal=REFUSAL_DOC)
 
 
 # --------------------------------------------------------------------------
@@ -1319,7 +1421,10 @@ def _progress_to(conn):
     def report(done, total, message):
         total_value = float(total[0])
         conn.send(("progress", float(done[0]), None if math.isnan(total_value) else total_value, str(message[0])))
-        return ri.NULL
+        # R ignores the value. rpy2 cannot give None or NULL back to R from
+        # an rternalized function, and logs an error for each call, so it is
+        # TRUE.
+        return ri.BoolSexpVector([True])
 
     # R keeps only a handle to the Python function, so Python must keep the
     # function itself alive, or the first call from R crashes the worker
@@ -1341,7 +1446,7 @@ def _worker_main(conn, parent_pid=None):
         import threading
 
         threading.Thread(target=_watch_parent, args=(parent_pid,), daemon=True).start()
-    tools = {fn.__name__: fn for fn in (describe_data, suggest_settings, check_settings, optimize, sensitivity, budget)}
+    tools = {fn.__name__: fn for fn in _WORKER_TOOLS}
     while True:
         try:
             name, kwargs = conn.recv()
@@ -1586,7 +1691,12 @@ def _validation_message(exc, tool_name):
 
 
 mcp.strict_tool(load_data, functools.wraps(load_data)(_run_load_data))
-for _fn in (describe_data, suggest_settings, check_settings, optimize, sensitivity, budget):
+# the tools the R worker runs
+_WORKER_TOOLS = (
+    describe_data, suggest_settings, check_settings, optimize, sensitivity, budget,
+    sensitivity_from_result, budget_from_result,
+)
+for _fn in _WORKER_TOOLS:
     mcp.strict_tool(_fn, _run_in_worker(_fn))
 
 

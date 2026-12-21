@@ -360,6 +360,10 @@ runtime, exactly as for the wrapper. It is **not** an R-free install.
   outcome would cost more), `rec_int`, `rec_int_cost`, `est_outcome`,
   `outcome_goal`, `frontier` (the goals searched), `run_error` and
   `run_error_code`.
+- **`sensitivity_from_result`** and **`budget_from_result`** do what
+  `sensitivity` and `budget` do, for a result of `optimize`. They take the
+  `result_id` that `optimize` returns in place of the data and the model
+  arguments (see [Reuse a result by its id](#reuse-a-result-by-its-id)).
 
 The model tools take the arguments of `lago_optimization()`:
 
@@ -461,6 +465,24 @@ data again gives the same id. The server keeps the data in memory while it
 runs, and keeps the 20 datasets used last. An id the server no longer keeps
 gives the error code `dataset_unknown`: load the data again.
 
+### Reuse a result by its id
+
+Every `optimize` result has a `result_id`, such as `res_3f2a9c1b7e04`. To
+sweep an input of that result, or to find what a budget buys for it, give the
+id instead of the data and the dozen model arguments again:
+
+```json
+{"tool": "sensitivity_from_result", "arguments": {"result_id": "res_3f2a9c1b7e04", "parameter": "outcome_goal", "values": [24, 25, 26]}}
+{"tool": "budget_from_result", "arguments": {"result_id": "res_3f2a9c1b7e04", "budget": 150}}
+```
+
+They return what `sensitivity` and `budget` return, with progress and
+`include_plot` the same way. The server keeps the 20 results made last. It
+keeps them in its R worker, so a cancelled call, which stops the worker, drops
+them. An id the server no longer keeps gives the error code `result_unknown`:
+call `optimize` again. To change another input than the one swept, call
+`optimize` again with the new arguments.
+
 ### Plots as images
 
 `optimize`, `sensitivity` and `budget` take `include_plot: true`. The result
@@ -482,8 +504,8 @@ search needs, so it sends "budget search: 5 run(s) done" with no total. A
 client that does not ask gets no progress messages, and the result is the
 same either way.
 
-The R-only server, `LAGOtrials::lago_mcp_server()`, has these three features
-too, in the development version of the package.
+The R-only server, `LAGOtrials::lago_mcp_server()`, has these features too,
+with the result ids too, in the development version of the package.
 
 ### Output schemas
 
