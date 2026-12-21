@@ -100,7 +100,13 @@ take in place of the rows, so an agent sends the rows once.</p></li>
 <li><p><code>sensitivity</code>: how the recommendation moves when one input changes, as
 <code><a href="lago_sensitivity.html">lago_sensitivity()</a></code> gives it.</p></li>
 <li><p><code>budget</code>: the best outcome a budget can buy, as <code><a href="lago_budget.html">lago_budget()</a></code> gives it.</p></li>
-</ul><p>Each tool takes the data as <code>data_csv</code>, the path of a CSV file, as
+<li><p><code>sensitivity_from_result</code> and <code>budget_from_result</code>: the same as
+<code>sensitivity</code> and <code>budget</code>, for the result of an <code>optimize</code> call, named
+by the <code>result_id</code> it returned. They take <code>result_id</code> in place of the
+data and the model arguments, so those are not sent again. The tools of
+one call of <code>lago_tools()</code> keep the 20 results made last, and an id they
+do not keep gives the error code <code>result_unknown</code>.</p></li>
+</ul><p>Each other tool takes the data as <code>data_csv</code>, the path of a CSV file, as
 <code>data_records</code>, a list of row objects, or as <code>dataset_id</code>, the id
 <code>load_data</code> gave. The tools of one call of <code>lago_tools()</code> share the data
 <code>load_data</code> keeps, the 20 data sets used last, while the R session runs.
@@ -140,8 +146,11 @@ as in <code>lago_tools()$describe_data(data_records = rows)</code>.</p>
 <span class="r-in"><span>  <span class="va">rows</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">rows</span>, <span class="va">as.list</span><span class="op">)</span></span></span>
 <span class="r-in"><span>  <span class="va">tools</span><span class="op">$</span><span class="fu">describe_data</span><span class="op">(</span>data_records <span class="op">=</span> <span class="va">rows</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "load_data"        "describe_data"    "suggest_settings" "check_settings"  </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [5] "optimize"         "sensitivity"      "budget"          </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "load_data"               "describe_data"          </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [3] "suggest_settings"        "check_settings"         </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [5] "optimize"                "sensitivity"            </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [7] "budget"                  "sensitivity_from_result"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [9] "budget_from_result"     </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> {"n_rows":5,"columns":[{"name":"mpg","type":"numeric","n_missing":0,"n_distinct":4,"binary":false,"min":18.699999999999999,"max":22.800000000000001},{"name":"gear","type":"numeric","n_missing":0,"n_distinct":2,"binary":false,"min":3,"max":4}],"warnings":[]} </span>
 </code></pre></div>
     </div>

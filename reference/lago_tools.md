@@ -63,7 +63,14 @@ The tools are, in the order an agent should call them:
   [`lago_budget()`](https://correspondmerchant.github.io/LAGO-R-Package/reference/lago_budget.md)
   gives it.
 
-Each tool takes the data as `data_csv`, the path of a CSV file, as
+- `sensitivity_from_result` and `budget_from_result`: the same as
+  `sensitivity` and `budget`, for the result of an `optimize` call,
+  named by the `result_id` it returned. They take `result_id` in place
+  of the data and the model arguments, so those are not sent again. The
+  tools of one call of `lago_tools()` keep the 20 results made last, and
+  an id they do not keep gives the error code `result_unknown`.
+
+Each other tool takes the data as `data_csv`, the path of a CSV file, as
 `data_records`, a list of row objects, or as `dataset_id`, the id
 `load_data` gave. The tools of one call of `lago_tools()` share the data
 `load_data` keeps, the 20 data sets used last, while the R session runs.
@@ -114,7 +121,10 @@ if (requireNamespace("ellmer", quietly = TRUE)) {
   rows <- lapply(rows, as.list)
   tools$describe_data(data_records = rows)
 }
-#> [1] "load_data"        "describe_data"    "suggest_settings" "check_settings"  
-#> [5] "optimize"         "sensitivity"      "budget"          
+#> [1] "load_data"               "describe_data"          
+#> [3] "suggest_settings"        "check_settings"         
+#> [5] "optimize"                "sensitivity"            
+#> [7] "budget"                  "sensitivity_from_result"
+#> [9] "budget_from_result"     
 #> {"n_rows":5,"columns":[{"name":"mpg","type":"numeric","n_missing":0,"n_distinct":4,"binary":false,"min":18.699999999999999,"max":22.800000000000001},{"name":"gear","type":"numeric","n_missing":0,"n_distinct":2,"binary":false,"min":3,"max":4}],"warnings":[]} 
 ```

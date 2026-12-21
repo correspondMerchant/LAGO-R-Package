@@ -269,7 +269,10 @@ and returns a <code>dataset_id</code> to pass instead of the rows, and
 an <code>include_plot</code> argument, which returns the plot of a
 result as an image. Each also sends progress messages during
 <code>sensitivity</code> and <code>budget</code>, when the client asks
-for them, so a slow call shows that it is still working.</p>
+for them, so a slow call shows that it is still working.
+<code>optimize</code> returns a <code>result_id</code>, which the tools
+<code>sensitivity_from_result</code> and <code>budget_from_result</code>
+take in place of the data and the arguments.</p>
 </div>
 <div class="section level2">
 <h2 id="from-python-and-the-mcp-server">From Python, and the MCP server<a class="anchor" aria-label="anchor" href="#from-python-and-the-mcp-server"></a>

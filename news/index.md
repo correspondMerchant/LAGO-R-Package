@@ -2,6 +2,13 @@
 
 ## LAGOtrials (development version)
 
+- `optimize` in both MCP servers returns a `result_id`, and the new
+  tools `sensitivity_from_result` and `budget_from_result` take it in
+  place of the data and the model arguments, so an agent does not send
+  them again to sweep an input or search a budget. The servers keep the
+  20 results made last, and an id they no longer keep gives the new
+  error code `result_unknown`.
+
 - Each tool of the Python MCP server lists an output schema, the JSON
   Schema of its result, and a result that succeeds comes as structured
   content that fits it, with the same JSON as text. A client and a model
