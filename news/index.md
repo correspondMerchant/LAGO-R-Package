@@ -2,6 +2,17 @@
 
 ## LAGOtrials (development version)
 
+- The tools of both MCP servers have titles, and are marked as read
+  only, idempotent and closed world, so a client may run them without
+  asking each time. `load_data` takes `example`, the name of an example
+  dataset of the package, such as `"BB_data"`, to load it on the server
+  and try the tools without data of your own. The Python MCP server, and
+  so the Docker image, also serves resources: the example datasets with
+  their columns and first rows, the help pages of the functions the
+  tools run, and the error codes. It also has three prompts for the
+  usual tasks: `design_next_stage`, `check_my_settings` and
+  `explore_result`.
+
 - `optimize` in both MCP servers returns a `result_id`, and the new
   tools `sensitivity_from_result` and `budget_from_result` take it in
   place of the data and the model arguments, so an agent does not send

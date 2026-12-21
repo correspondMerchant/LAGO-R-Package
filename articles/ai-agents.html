@@ -272,7 +272,14 @@ result as an image. Each also sends progress messages during
 for them, so a slow call shows that it is still working.
 <code>optimize</code> returns a <code>result_id</code>, which the tools
 <code>sensitivity_from_result</code> and <code>budget_from_result</code>
-take in place of the data and the arguments.</p>
+take in place of the data and the arguments. <code>load_data</code> also
+takes <code>example</code>, such as <code>"BB_data"</code>, to load an
+example dataset of the package and try the tools without data of your
+own. Each tool is marked as read only, so a client may run it without
+asking each time. The Python server, and so the Docker image, also
+serves the example datasets, the help pages and the error codes as
+resources, and has prompts for the usual tasks, such as
+<code>design_next_stage</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="from-python-and-the-mcp-server">From Python, and the MCP server<a class="anchor" aria-label="anchor" href="#from-python-and-the-mcp-server"></a>

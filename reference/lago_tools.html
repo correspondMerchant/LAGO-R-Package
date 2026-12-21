@@ -90,7 +90,9 @@ way, and <code>json_text</code> only changes what the tool asks for.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The tools are, in the order an agent should call them:</p><ul><li><p><code>load_data</code>: keeps the data, and gives a <code>dataset_id</code> the other tools
-take in place of the rows, so an agent sends the rows once.</p></li>
+take in place of the rows, so an agent sends the rows once. It also
+takes <code>example</code>, the name of an example dataset of the package, such as
+<code>"BB_data"</code>, to load in place of the data.</p></li>
 <li><p><code>describe_data</code>: the columns of the data, with their types and ranges.</p></li>
 <li><p><code>suggest_settings</code>: starting arguments read from the data, as
 <code><a href="lago_suggest_settings.html">lago_suggest_settings()</a></code> gives them.</p></li>
@@ -129,6 +131,9 @@ true, the tool returns a list of two <code><a href="https://ellmer.tidyverse.org
 plot of the result as a PNG image, which an MCP client gets as an image.
 When there is nothing to plot, such as an empty confidence set, the tool
 returns the JSON text alone, and its <code>plot_note</code> says why.</p>
+<p>Each tool has a title, and is marked as one that only reads, gives the
+same answer to the same call and reaches no network, so a client may run
+it without asking each time.</p>
 <p>A tool object can be called as a function, with the arguments of the tool,
 as in <code>lago_tools()$describe_data(data_records = rows)</code>.</p>
     </div>
