@@ -46,7 +46,14 @@ test_that("lago_tools() gives the nine tools, each with a description", {
     )
     descriptions <- vapply(t@arguments@properties, function(p) p@description, character(1))
     expect_true(all(nzchar(descriptions)))
+    # a title, and the marks of a tool that only reads
+    expect_true(nzchar(t@annotations$title))
+    expect_identical(t@annotations[c("read_only_hint", "open_world_hint", "idempotent_hint")], list(
+      read_only_hint = TRUE, open_world_hint = FALSE, idempotent_hint = TRUE
+    ))
   }
+  expect_identical("example" %in% names(tools$load_data@arguments@properties), TRUE)
+  expect_false("example" %in% names(tools$describe_data@arguments@properties))
   expect_true(inherits(tools$optimize@arguments@properties$data_records, "ellmer::TypeJsonSchema"))
   expect_true(inherits(tools$optimize@arguments@properties$cost_list_of_vectors, "ellmer::TypeArray"))
   expect_true("fit_model" %in% names(tools$check_settings@arguments@properties))
@@ -279,6 +286,20 @@ test_that("load_data keeps the data, and every tool takes its dataset_id", {
   expect_identical(mcp_core(by_id), mcp_core(by_rows))
   suggested <- from_json(tools$suggest_settings(dataset_id = id, outcome_name = "mpg"))
   expect_identical(suggested$kind, "lago_suggestion")
+})
+
+test_that("load_data loads an example dataset of the package by its name", {
+  tools <- lago_tools()
+  loaded <- from_json(tools$load_data(example = "BB_data"))
+  expect_identical(loaded$n_rows, nrow(BB_data))
+  expect_identical(from_json(tools$describe_data(dataset_id = loaded$dataset_id)), loaded[-1])
+  for (name in .lago_mcp_examples) expect_true(is.data.frame(getExportedValue("LAGOtrials", name)))
+  out <- from_json(tools$load_data(example = "BB_data", data_records = mtcars))
+  expect_identical(out$code, "data_given_twice")
+  expect_identical(out$argument, "example")
+  out <- from_json(tools$load_data(example = "mtcars"))
+  expect_identical(out$code, "argument_invalid")
+  expect_match(out$error, "BB_data, BB_proportions, main_pulesa_data, new_pulesa_data.", fixed = TRUE)
 })
 
 test_that("a dataset_id the tools do not keep gives dataset_unknown", {

@@ -13,7 +13,9 @@
 #'
 #' The tools are, in the order an agent should call them:
 #' * `load_data`: keeps the data, and gives a `dataset_id` the other tools
-#'   take in place of the rows, so an agent sends the rows once.
+#'   take in place of the rows, so an agent sends the rows once. It also
+#'   takes `example`, the name of an example dataset of the package, such as
+#'   `"BB_data"`, to load in place of the data.
 #' * `describe_data`: the columns of the data, with their types and ranges.
 #' * `suggest_settings`: starting arguments read from the data, as
 #'   [lago_suggest_settings()] gives them.
@@ -55,6 +57,10 @@
 #' plot of the result as a PNG image, which an MCP client gets as an image.
 #' When there is nothing to plot, such as an empty confidence set, the tool
 #' returns the JSON text alone, and its `plot_note` says why.
+#'
+#' Each tool has a title, and is marked as one that only reads, gives the
+#' same answer to the same call and reaches no network, so a client may run
+#' it without asking each time.
 #'
 #' A tool object can be called as a function, with the arguments of the tool,
 #' as in `lago_tools()$describe_data(data_records = rows)`.
@@ -118,9 +124,9 @@ lago_tools <- function(json_text = FALSE) {
   )
   list(
     load_data = .lago_mcp_tool(
-      "load_data", .lago_mcp_load_text, types[c("data_csv", "data_records")],
+      "load_data", .lago_mcp_load_text, types[c("data_csv", "data_records", "example")],
       function(args) {
-        data <- .lago_mcp_data(args, store)
+        data <- .lago_mcp_load(args, store)
         c(list(dataset_id = .lago_mcp_keep(store, data)), .lago_mcp_describe(data))
       }
     ),
@@ -213,7 +219,10 @@ lago_tools <- function(json_text = FALSE) {
 #' claude mcp add lago -- Rscript -e "LAGOtrials::lago_mcp_server()"
 #' ```
 #'
-#' The server needs the ellmer and mcptools packages.
+#' The server needs the ellmer and mcptools packages. It serves tools only.
+#' The Python server also serves prompts, and the example datasets, help
+#' pages and error codes as resources, as mcptools serves no prompts or
+#' resources.
 #'
 #' When the client asks for progress, by sending a progress token with a tool
 #' call, the server sends progress messages while `sensitivity` and `budget`
@@ -273,6 +282,7 @@ lago_mcp_server <- function() {
     description = paste(description, .lago_mcp_common_text),
     arguments = types,
     annotations = ellmer::tool_annotations(
+      title = .lago_mcp_titles[[name]],
       read_only_hint = TRUE, open_world_hint = FALSE, idempotent_hint = TRUE
     )
   )
@@ -573,6 +583,47 @@ lago_mcp_server <- function() {
   .lago_mcp_records(records)
 }
 
+# the data load_data loads: an example dataset of the package, or the data
+# the other tools take
+.lago_mcp_load <- function(args, store) {
+  name <- args$example
+  if (is.null(name)) return(.lago_mcp_data(args, store))
+  if (!is.null(args$data_csv) || !is.null(args$data_records)) {
+    lago_abort("data_given_twice",
+      "Give exactly one of 'data_csv', 'data_records' or 'example', not more.",
+      argument = "example",
+      fix = "Keep one of data_csv, data_records and example, and drop the others."
+    )
+  }
+  if (!is.character(name) || length(name) != 1 || !name %in% .lago_mcp_examples) {
+    lago_abort("argument_invalid",
+      paste0(
+        "'example' must be the name of an example dataset of the package: ",
+        paste(.lago_mcp_examples, collapse = ", "), "."
+      ),
+      argument = "example",
+      fix = "Give the name of one of the example datasets."
+    )
+  }
+  getExportedValue("LAGOtrials", name)
+}
+
+# the example datasets of the package
+.lago_mcp_examples <- c("BB_data", "BB_proportions", "main_pulesa_data", "new_pulesa_data")
+
+# the title of each tool, for a person to read in the client
+.lago_mcp_titles <- c(
+  load_data = "Load a dataset",
+  describe_data = "Describe a dataset",
+  suggest_settings = "Suggest settings",
+  check_settings = "Check settings",
+  optimize = "Recommend an intervention package",
+  sensitivity = "Sensitivity analysis",
+  budget = "Best outcome within a budget",
+  sensitivity_from_result = "Sensitivity analysis of a kept result",
+  budget_from_result = "Best outcome within a budget, from a kept result"
+)
+
 # a data frame from rows given as a data frame, a list of row objects, or
 # JSON text of one
 .lago_mcp_records <- function(records) {
@@ -682,6 +733,10 @@ lago_mcp_server <- function() {
         paste("The data as a list of row objects, one per patient, such as [{\"y\": 1, \"x\": 2.5}].", records_text)
       )
     },
+    example = ellmer::type_enum(.lago_mcp_examples, paste(
+      "The name of an example dataset of the package, such as BB_data, to",
+      "load in place of data_csv or data_records."
+    ), required = FALSE),
     dataset_id = ellmer::type_string(paste(
       "The id load_data returned for the data. Give it in place of data_csv or",
       "data_records, so the rows are sent once."
@@ -811,7 +866,9 @@ lago_mcp_server <- function() {
 
 .lago_mcp_load_text <- paste(
   "Load a data set once, and get a dataset_id to give the other tools in",
-  "place of the data, so the rows are sent once. Loading the same data again",
+  "place of the data, so the rows are sent once. Give the data as data_csv or",
+  "data_records, or give example to load an example dataset of the package.",
+  "Loading the same data again",
   "gives the same id. The server keeps the 20 data sets used last. It returns",
   "JSON with dataset_id, and n_rows, columns and warnings as describe_data",
   "gives them."

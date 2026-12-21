@@ -28,7 +28,9 @@ with \code{\link[ellmer:tool]{ellmer::tool()}}. Register them with a chat, as in
 The tools are, in the order an agent should call them:
 \itemize{
 \item \code{load_data}: keeps the data, and gives a \code{dataset_id} the other tools
-take in place of the rows, so an agent sends the rows once.
+take in place of the rows, so an agent sends the rows once. It also
+takes \code{example}, the name of an example dataset of the package, such as
+\code{"BB_data"}, to load in place of the data.
 \item \code{describe_data}: the columns of the data, with their types and ranges.
 \item \code{suggest_settings}: starting arguments read from the data, as
 \code{\link[=lago_suggest_settings]{lago_suggest_settings()}} gives them.
@@ -71,6 +73,10 @@ true, the tool returns a list of two \code{\link[ellmer:ContentText]{ellmer::Con
 plot of the result as a PNG image, which an MCP client gets as an image.
 When there is nothing to plot, such as an empty confidence set, the tool
 returns the JSON text alone, and its \code{plot_note} says why.
+
+Each tool has a title, and is marked as one that only reads, gives the
+same answer to the same call and reaches no network, so a client may run
+it without asking each time.
 
 A tool object can be called as a function, with the arguments of the tool,
 as in \code{lago_tools()$describe_data(data_records = rows)}.

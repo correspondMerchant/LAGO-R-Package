@@ -26,6 +26,10 @@ messages = [
     {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
     {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "load_data", "arguments": {
         "data_records": records}}},
+    # the help pages and the example datasets, which the image must hold
+    {"jsonrpc": "2.0", "id": 6, "method": "resources/read", "params": {"uri": "lago://help/lago_optimization"}},
+    {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "load_data", "arguments": {
+        "example": "BB_data"}}},
 ]
 
 proc = subprocess.Popen(
@@ -76,4 +80,8 @@ swept = answers[5]["result"]
 assert not swept.get("isError"), swept
 runs = swept["structuredContent"]["runs"]
 assert [r["status"] for r in runs] == ["ok", "ok"], runs
+help_text = answers[6]["result"]["contents"][0]["text"]
+assert "Usage:" in help_text, help_text[:200]
+example = answers[7]["result"]
+assert not example.get("isError") and example["structuredContent"]["n_rows"] == 6124, example
 print("smoke test passed:", sorted(tools), "rec_int", payload["rec_int"], "runs", len(runs))

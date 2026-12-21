@@ -335,6 +335,8 @@ runtime, exactly as for the wrapper. It is **not** an R-free install.
   same description `describe_data` gives. Every other tool takes
   `dataset_id` in place of `data_csv` or `data_records`, so an agent sends the
   rows once instead of with every call (see [Load the data once](#load-the-data-once)).
+  It also takes `example`, the name of an example dataset of the package,
+  such as `"BB_data"`, to try the tools without data of your own.
 - **`describe_data`** lists the columns of a dataset with their type, missing
   values, number of distinct values, whether they are 0/1, and the range of
   each numeric column. An agent should call it first, to choose the components,
@@ -530,6 +532,41 @@ with the package version and the text to cite the software and the method
 paper. The code uses a data frame named `data`, the data of the call. An agent
 should give both to the user with the numbers, so the user can run the
 analysis without the agent and cite it.
+
+### Example datasets, help pages and prompts
+
+Besides its tools, the server has resources a client or a model can read:
+
+| Resource | What it holds |
+|---|---|
+| `lago://examples` | the example datasets of the package: the name, title, size and columns of each, and how to load it |
+| `lago://examples/BB_data` (and the other names) | the help page of the dataset, with what each column holds, and its first 10 rows as CSV |
+| `lago://help/lago_optimization` (and `lago_check_settings`, `lago_suggest_settings`, `lago_sensitivity`, `lago_budget`) | the help page of the R function, with every argument |
+| `lago://error-codes` | every error code, with what it means |
+
+An example dataset is too large to send as rows (`BB_data` has 6124), so load
+it on the server instead, and use the `dataset_id` it returns:
+
+```json
+{"tool": "load_data", "arguments": {"example": "BB_data"}}
+```
+
+The server also has prompts, step-by-step tasks a user can pick in a client
+that shows them, such as the slash commands of Claude Code:
+
+- **`design_next_stage`** (optional `data`, `outcome`, `goal`): recommend the
+  intervention package for the next stage, from loading the data to reporting
+  the result with its warnings, code and citation.
+- **`check_my_settings`** (optional `data`, `outcome`): choose and check the
+  settings, without running `optimize`.
+- **`explore_result`** (`result_id`, optional `question`): answer a what-if
+  question about a result of `optimize`.
+
+Each tool has a title and is marked as read only, idempotent and closed world:
+it changes nothing outside the server and reaches no network, so a client may
+run it without asking each time. The R-only server has the titles, the marks
+and `load_data(example = ...)` too, but no resources or prompts, as mcptools
+serves tools only.
 
 ### Install
 
