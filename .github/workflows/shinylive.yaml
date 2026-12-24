@@ -23,6 +23,10 @@
 # it is exported and deployed into the visualize-cost/ subfolder of gh-pages,
 # using force: false / clean: false and a distinct target-folder so it coexists
 # with the pkgdown site and the webr-repo repository on the same branch.
+#
+# A second job does the same for the experimental, unlisted simulation page
+# (pkgdown/shinylive/simulate-trial), after running its tests, into the
+# simulate-trial/ subfolder.
 on:
   push:
     branches: [main, master]
@@ -127,3 +131,69 @@ jobs:
           branch: gh-pages
           folder: site
           target-folder: visualize-cost
+
+  # The experimental simulation page (pkgdown/shinylive/simulate-trial), in a
+  # job of its own so a failure here never blocks the Cost designer's deploy.
+  # It is not linked from the site. Its tests run the simulation engine
+  # against the package built from this checkout, and the server with
+  # shiny::testServer, which starts no app and listens on no port. The
+  # checkout keeps no credentials, as this job installs and runs third-party
+  # code; the deploy action gets the token through its own input.
+  simulate-trial:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: shinylive-simulate-trial-${{ github.event_name != 'pull_request' || github.run_id }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - name: Install system libraries for source builds
+        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
+
+      - name: Install shinylive (pinned), the page's packages and this checkout's LAGOtrials
+        run: |
+          set -euo pipefail
+          # clubSandwich only checks the page's own CR2 code in the tests.
+          Rscript -e 'install.packages(c("remotes", "shiny", "bslib", "jsonlite", "testthat", "clubSandwich"))'
+          Rscript -e 'remotes::install_version("shinylive", version = Sys.getenv("SHINYLIVE_VERSION"), upgrade = "never")'
+          # Imports only (dependencies = NA): the tests need none of the Suggests.
+          Rscript -e 'remotes::install_local(".", dependencies = NA, upgrade = "never")'
+          Rscript -e 'for (p in c("shiny", "bslib", "jsonlite", "testthat", "clubSandwich", "shinylive", "LAGOtrials")) invisible(loadNamespace(p)); stopifnot(as.character(packageVersion("shinylive")) == Sys.getenv("SHINYLIVE_VERSION"))'
+
+      - name: Test the page
+        env:
+          # the check of the page's own CR2 code against clubSandwich must run
+          LAGO_REQUIRE_CLUBSANDWICH: "1"
+        run: Rscript pkgdown/shinylive/simulate-trial-tests/run-tests.R
+
+      - name: Export the page to static files
+        run: |
+          set -euo pipefail
+          Rscript -e 'shinylive::export("pkgdown/shinylive/simulate-trial", "site-sim")'
+          test -f site-sim/index.html
+          # Keep the unlisted page out of search engines, and give the tab a
+          # title. The app's own tags are inside an iframe, so they go into the
+          # exported page too.
+          sed -i -e 's|<head>|<head>\n    <meta name="robots" content="noindex" />|' \
+            -e 's|<title>[^<]*</title>|<title>LAGO trial simulator (experimental)</title>|' site-sim/index.html
+          grep -q 'name="robots" content="noindex"' site-sim/index.html
+          grep -q '<title>LAGO trial simulator (experimental)</title>' site-sim/index.html
+
+      - name: Deploy the page to GitHub pages
+        if: github.event_name != 'pull_request'
+        uses: JamesIves/github-pages-deploy-action@v4.5.0
+        with:
+          # As the Cost designer's deploy: no force push, and no cleaning of
+          # the other folders of the gh-pages branch.
+          force: false
+          clean: false
+          branch: gh-pages
+          folder: site-sim
+          target-folder: simulate-trial
