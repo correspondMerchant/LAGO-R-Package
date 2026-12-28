@@ -90,8 +90,13 @@ sim_test_center_means <- function(centers, outcome, method = c("hc2", "pooled"))
 # Bell-McCaffrey degrees of freedom, and the test of the components rejects
 # when any of them does after a Holm correction, which keeps the chance of a
 # false finding at 5% or below. The model-based Wald test (chi-square) is the
-# naive test of the components.
-sim_fit_components <- function(centers, components, characteristic, period, outcome_type) {
+# naive test of the components. For a continuous outcome its variance comes
+# from the patient-level fit (`patient_data`), as in the package and the
+# papers: the center-level fit estimates the residual variance from the
+# centers alone, on few degrees of freedom, so its chi-square test finds too
+# many effects (8.5% against 5% in Simulation 3 of the continuous outcome
+# paper).
+sim_fit_components <- function(centers, components, characteristic, period, outcome_type, patient_data = NULL) {
   terms <- c(components, characteristic, if (period) "factor(period)")
   n <- centers$center_sample_size
   if (outcome_type == "binary") {
@@ -117,7 +122,12 @@ sim_fit_components <- function(centers, components, characteristic, period, outc
   beta <- beta[ok]
   xt <- x * sqrt(work)
   bread <- tryCatch(solve(crossprod(xt)), error = function(e) NULL)
-  model_vcov <- stats::vcov(fit)[ok, ok, drop = FALSE]
+  model_vcov <- if (outcome_type == "continuous" && !is.null(patient_data)) {
+    stats::vcov(stats::lm(stats::reformulate(terms, "y"), data = patient_data))
+  } else {
+    stats::vcov(fit)
+  }
+  model_vcov <- model_vcov[names(beta), names(beta), drop = FALSE]
   comps <- intersect(components, names(beta))
   none <- stats::setNames(rep(NA_real_, length(components)), components)
   out <- list(

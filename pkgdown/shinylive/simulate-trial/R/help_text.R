@@ -253,7 +253,7 @@ help_results <- list(
   ),
   test_wald = list(
     label = "Naive test of the components",
-    help = "The usual model-based test of the components, in either direction. Like the naive two-arm test, it is valid only when the ICC is 0."
+    help = "The usual model-based test of the components, in either direction, with every patient counted on their own (a chi-square test). Like the naive two-arm test, it is valid only when the ICC is 0."
   ),
   lago_minus_fixed = list(
     label = "LAGO minus fixed",
@@ -273,7 +273,7 @@ help_results <- list(
   ),
   extra_cost = list(
     label = "Extra cost",
-    help = "How much more the recommended package costs than the cheapest package that really reaches the goal. It can be below 0 when the package is cheaper because it falls short of the goal."
+    help = "How much more the recommended package costs than the cheapest package that really reaches the goal. It can be below 0 when the package is cheaper because it falls short of the goal. It uses your costs as the package does, with the constant term of every component, so it can differ from the trial cost, which leaves out components planned at 0."
   ),
   shrunk = list(
     label = "Shrunk",
@@ -289,7 +289,15 @@ help_results <- list(
   ),
   effects = list(
     label = "Effect estimates",
-    help = "The estimates of each component's effect from the LAGO trial: their bias, their spread over runs, the model and cluster-robust standard errors, and how often the 95% interval covers the target. With an ICC above 0, the target is the effect averaged over centers, which is smaller than the effect at a typical center. The cluster-robust interval uses t with Bell-McCaffrey degrees of freedom."
+    help = "The estimates of each component's effect from the LAGO trial: their bias, their spread over runs, the model and cluster-robust standard errors, and how often the 95% interval covers the target. With an ICC above 0, the target is the effect averaged over centers, which is smaller than the effect at a typical center. The model SE counts every patient on their own, as the package does, so with an ICC above 0 it is too small and its coverage is below 95%. The cluster-robust SE allows for the ICC, and its interval uses t with Bell-McCaffrey degrees of freedom."
+  ),
+  trial_cost = list(
+    label = "Trial cost",
+    help = "The cost of the packages the intervention centers were asked to deliver, summed over the centers of all stages, in the units of your costs. The cost is per center, whatever its number of patients. Control centers, and components planned at 0, cost nothing. It does not count what the centers really delivered, nor any cost of running the trial itself. With the fixed design that repeats stage 1, a later stage can have a different number of intervention centers than LAGO's, and the difference includes their cost."
+  ),
+  middle_95 = list(
+    label = "Middle 95%",
+    help = "The true outcome of the package in the middle 95% of runs: 2.5% of runs were below the first number and 2.5% above the second. Its MC standard errors come from resampling the runs. Each end rests on few runs, so it needs more runs than the mean to be precise: with 100 runs, on 2 or 3."
   ),
   warnings = list(
     label = "Package warnings",

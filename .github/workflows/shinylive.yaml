@@ -160,12 +160,13 @@ jobs:
       - name: Install shinylive (pinned), the page's packages and this checkout's LAGOtrials
         run: |
           set -euo pipefail
-          # clubSandwich only checks the page's own CR2 code in the tests.
-          Rscript -e 'install.packages(c("remotes", "shiny", "bslib", "jsonlite", "testthat", "clubSandwich"))'
+          # clubSandwich only checks the page's own CR2 code in the tests, and
+          # hunspell only checks the spelling of the page's text.
+          Rscript -e 'install.packages(c("remotes", "shiny", "bslib", "jsonlite", "testthat", "clubSandwich", "hunspell"))'
           Rscript -e 'remotes::install_version("shinylive", version = Sys.getenv("SHINYLIVE_VERSION"), upgrade = "never")'
           # Imports only (dependencies = NA): the tests need none of the Suggests.
           Rscript -e 'remotes::install_local(".", dependencies = NA, upgrade = "never")'
-          Rscript -e 'for (p in c("shiny", "bslib", "jsonlite", "testthat", "clubSandwich", "shinylive", "LAGOtrials")) invisible(loadNamespace(p)); stopifnot(as.character(packageVersion("shinylive")) == Sys.getenv("SHINYLIVE_VERSION"))'
+          Rscript -e 'for (p in c("shiny", "bslib", "jsonlite", "testthat", "clubSandwich", "hunspell", "shinylive", "LAGOtrials")) invisible(loadNamespace(p)); stopifnot(as.character(packageVersion("shinylive")) == Sys.getenv("SHINYLIVE_VERSION"))'
 
       - name: Test the page
         env:

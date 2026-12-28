@@ -92,21 +92,34 @@ sim_summary_recommendations <- function(runs, truth, design, settings, oracle, s
     cost[ok] <- sim_cost(settings, x[ok, , drop = FALSE])
     reach <- outcome >= settings$outcome_goal - 1e-9
     dist <- if (oracle$reachable) sqrt(rowSums(sweep(x, 2, oracle$x)^2)) else rep(NA_real_, nrow(x))
+    mean_outcome <- sim_mean(outcome)
+    low <- sim_quantile(outcome, 0.025)
+    high <- sim_quantile(outcome, 0.975)
+    reached <- sim_share(reach)
+    extra <- if (oracle$reachable) sim_mean(cost - oracle$cost) else c(estimate = NA_real_, mcse = NA_real_)
+    shrunk_share <- sim_share(shrunk)
+    out_of_reach <- if (is.null(unreachable)) c(estimate = NA_real_, mcse = NA_real_) else sim_share(unreachable)
+    failed_share <- sim_share(!is.na(error))
     row <- data.frame(
       recommendation = label,
-      outcome_mean = sim_mean(outcome)[["estimate"]],
-      outcome_mean_mcse = sim_mean(outcome)[["mcse"]],
-      outcome_low = sim_quantile(outcome, 0.025)[["estimate"]],
+      outcome_mean = mean_outcome[["estimate"]],
+      outcome_mean_mcse = mean_outcome[["mcse"]],
+      outcome_low = low[["estimate"]],
+      outcome_low_mcse = low[["mcse"]],
       outcome_median = sim_quantile(outcome, 0.5)[["estimate"]],
-      outcome_high = sim_quantile(outcome, 0.975)[["estimate"]],
-      reach_goal = sim_share(reach)[["estimate"]],
-      reach_goal_mcse = sim_share(reach)[["mcse"]],
-      extra_cost = if (oracle$reachable) sim_mean(cost - oracle$cost)[["estimate"]] else NA_real_,
-      extra_cost_mcse = if (oracle$reachable) sim_mean(cost - oracle$cost)[["mcse"]] else NA_real_,
+      outcome_high = high[["estimate"]],
+      outcome_high_mcse = high[["mcse"]],
+      reach_goal = reached[["estimate"]],
+      reach_goal_mcse = reached[["mcse"]],
+      extra_cost = extra[["estimate"]],
+      extra_cost_mcse = extra[["mcse"]],
       distance = if (oracle$reachable) sim_mean(dist)[["estimate"]] else NA_real_,
-      shrunk = sim_share(shrunk)[["estimate"]],
-      power_goal_unreachable = if (is.null(unreachable)) NA_real_ else sim_share(unreachable)[["estimate"]],
-      failed = sim_share(!is.na(error))[["estimate"]],
+      shrunk = shrunk_share[["estimate"]],
+      shrunk_mcse = shrunk_share[["mcse"]],
+      power_goal_unreachable = out_of_reach[["estimate"]],
+      power_goal_unreachable_mcse = out_of_reach[["mcse"]],
+      failed = failed_share[["estimate"]],
+      failed_mcse = failed_share[["mcse"]],
       stringsAsFactors = FALSE
     )
     rows[[length(rows) + 1]] <<- row
@@ -173,21 +186,40 @@ sim_summary_effects <- function(runs, truth) {
     # the model interval uses the normal, the cluster-robust one t with its
     # Bell-McCaffrey degrees of freedom
     cover <- function(se, q) abs(est - target[[comp]]) <= q * se
+    mean_est <- sim_mean(est)
+    cover_model <- sim_share(cover(se_m, stats::qnorm(0.975)))
+    cover_cr2 <- sim_share(cover(se_r, stats::qt(0.975, pmax(df_r, 1))))
     data.frame(
       component = comp,
       true_effect = truth$effects[[comp]],
       target = target[[comp]],
-      mean_estimate = mean(est, na.rm = TRUE),
-      bias = mean(est, na.rm = TRUE) - target[[comp]],
+      mean_estimate = mean_est[["estimate"]],
+      bias = mean_est[["estimate"]] - target[[comp]],
+      bias_mcse = mean_est[["mcse"]],
       empirical_sd = stats::sd(est, na.rm = TRUE),
       mean_model_se = mean(se_m, na.rm = TRUE),
       mean_cr2_se = mean(se_r, na.rm = TRUE),
-      coverage_model = sim_share(cover(se_m, stats::qnorm(0.975)))[["estimate"]],
-      coverage_cr2 = sim_share(cover(se_r, stats::qt(0.975, pmax(df_r, 1))))[["estimate"]],
+      coverage_model = cover_model[["estimate"]],
+      coverage_model_mcse = cover_model[["mcse"]],
+      coverage_cr2 = cover_cr2[["estimate"]],
+      coverage_cr2_mcse = cover_cr2[["mcse"]],
       stringsAsFactors = FALSE
     )
   })
   do.call(rbind, rows)
+}
+
+# The cost of the trial: the cost of the packages its intervention centers
+# were asked to deliver, summed over the centers of all stages. Control
+# centers, and components planned at 0, cost nothing.
+sim_summary_trial_cost <- function(runs) {
+  part <- runs[!runs$null, , drop = FALSE]
+  if (!nrow(part) || is.null(part$lago_trial_cost)) return(NULL)
+  rbind(
+    sim_row("Trial cost", "LAGO", sim_mean(part$lago_trial_cost)),
+    sim_row("Trial cost", "Fixed", sim_mean(part$fixed_trial_cost)),
+    sim_row("Trial cost", "LAGO minus fixed", sim_mean(part$lago_trial_cost - part$fixed_trial_cost))
+  )
 }
 
 # How often each kind of warning of the package came up, in the LAGO runs.
@@ -207,6 +239,7 @@ sim_summarize <- function(runs, truth, design, settings, success_margin = 0) {
     success = sim_summary_success(runs, truth, settings, success_margin),
     recommendations = sim_summary_recommendations(runs, truth, design, settings, oracle, success_margin),
     effects = sim_summary_effects(runs, truth),
+    trial_cost = sim_summary_trial_cost(runs),
     warnings = sim_summary_warnings(runs),
     oracle = oracle,
     n_runs = sum(!runs$null),

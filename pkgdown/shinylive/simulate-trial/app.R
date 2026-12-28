@@ -206,6 +206,16 @@ ui <- page_navbar(
       .sim-too-high { color: #b02a37; font-weight: 600; }
       .sim-component .card-header { font-weight: 600; }
       table.sim-table td, table.sim-table th { padding: 0.2rem 0.5rem; }
+      .sim-stages { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+      .sim-stage { border: 1px solid #9ec5fe; background: #f1f6ff; border-radius: 0.4rem; padding: 0.5rem 0.75rem; max-width: 16rem; font-size: 0.9em; }
+      .sim-arrow { text-align: center; color: #084298; max-width: 7rem; }
+      .sim-arrow > span { display: inline-block; font-size: 1.4em; }
+      .sim-arrow .sim-help { margin-top: 0; }
+      @media (max-width: 576px) {
+        .sim-stages { flex-direction: column; align-items: flex-start; }
+        .sim-arrow { display: flex; align-items: center; gap: 0.5rem; max-width: none; padding-left: 1rem; }
+        .sim-arrow > span { transform: rotate(90deg); }
+      }
     "))
   ),
   nav_panel(
@@ -246,6 +256,10 @@ ui <- page_navbar(
   ),
   nav_panel("How one simulated trial works",
     card(
+      card_header("The stages of your design"),
+      uiOutput("stage_diagram")
+    ),
+    card(
       card_header("One simulated trial, step by step"),
       tags$ol(lapply(help_how, tags$li)),
       p("The page repeats this for each run, and summarizes the runs. Each result has the MC standard error that says how precise it is.")
@@ -265,6 +279,7 @@ ui <- page_navbar(
       ),
       p("The center-level and cluster-robust tests, the marginal targets and the checks were chosen with two statistical reviews of this page's plan, and its code was reviewed twice more."),
       p("Validation against Scenario 1a of the power goal paper, the first example, with 2000 runs (MC standard errors in brackets; the paper's 2000 runs have about \u00b1 1.0). The paper's test is the naive two-arm test, which the package reports. With the paper's comparator (stage 1 repeated), its power is 71.4% (\u00b1 1.0) for the LAGO design against the paper's 68.8%, and 60.2% (\u00b1 1.1) for the fixed design against the paper's 59.2%. The page's primary center-level test has less power in this small design: 41.1% for LAGO and 27.7% for the fixed design. With the fixed design that keeps LAGO's control fraction, the naive test's power is about the same as LAGO's (74% for both in 500 runs), so in this example most of LAGO's gain over the paper's comparator comes from splitting stage 2 evenly between the arms."),
+      p("Validation against Simulation 3 of the continuous outcome paper, with 2000 runs (MC standard errors in brackets). The paper does not say how stage 2 splits its 8 centers, so the check runs 2 control centers, as in stage 1, and 4. With no effect, the naive test of the components finds an effect in 5.0% (\u00b1 0.5) and 5.8% (\u00b1 0.5) of LAGO trials, against the paper's 4.7%, and the model-based intervals cover the effects in 94% to 95% of trials, against the paper's 94%. Its power is 96.3% (\u00b1 0.4) and 98.2% (\u00b1 0.3), below the paper's 99%, which may come from the split of stage 2 or from the check giving each stage-1 group 2 centers where the paper draws each center's group at random. The page's primary center-level test keeps its level in both (2.1% and 2.9%, against 2.5%)."),
       p(tags$a(href = "../index.html", "The LAGOtrials package"))
     )
   )
@@ -424,7 +439,10 @@ config_key <- function(cfg) {
 # Formatting
 # ---------------------------------------------------------------------------
 pct <- function(x, digits = 1) ifelse(is.na(x), "", paste0(formatC(100 * x, format = "f", digits = digits), "%"))
-pct_mc <- function(x, se) ifelse(is.na(x), "", paste0(pct(x), " (\u00b1 ", formatC(100 * se, format = "f", digits = 1), ")"))
+# A value with its MC standard error. An error of 0 (a share of 0% or 100%,
+# or a quantile all of whose bootstrap draws tie) is left out, as it does
+# not mean the value is exact.
+pct_mc <- function(x, se) ifelse(is.na(x), "", ifelse(is.na(se) | se == 0, pct(x), paste0(pct(x), " (\u00b1 ", formatC(100 * se, format = "f", digits = 1), ")")))
 num <- function(x, digits = 3) ifelse(is.na(x), "", trimws(formatC(x, format = "fg", digits = digits)))
 
 html_table <- function(df, header) {
@@ -464,8 +482,9 @@ plain_words <- function(s, cfg) {
     rec <- s$recommendations
     fin <- rec[rec$recommendation == "Final package (LAGO)", ]
     out <- c(out, sprintf(
-      "The final recommended package really reached the goal of %s in %s of the trials. Its true outcome was %s on average, and between %s and %s in the middle 95%% of trials.",
-      num(cfg$settings$outcome_goal), pct(fin$reach_goal), num(fin$outcome_mean), num(fin$outcome_low), num(fin$outcome_high)
+      "The final recommended package really reached the goal of %s in %s of the trials. Its true outcome was %s on average%s.",
+      num(cfg$settings$outcome_goal), pct(fin$reach_goal), num(fin$outcome_mean),
+      if (is.na(fin$outcome_low) || is.na(fin$outcome_high)) "" else sprintf(", and between %s and %s in the middle 95%% of trials", num(fin$outcome_low), num(fin$outcome_high))
     ))
     sc <- s$success[s$success$chosen, , drop = FALSE]
     out <- c(out, sprintf(
@@ -496,7 +515,40 @@ primary_method_note <- function(design) {
   paste0("The center-level test of this design is ", name[[lago]], " for LAGO and ", name[[fixed]], " for the fixed design.")
 }
 
-num_mc <- function(x, se) ifelse(is.na(x), "", ifelse(is.na(se), num(x), paste0(num(x), " (\u00b1 ", num(se, 2), ")")))
+# A diagram of the stages of the design the inputs describe: one box per
+# stage with its centers and what they get, the recommendation between the
+# stages, and the final analysis. The fixed design's stages are listed below.
+stage_diagram <- function(cfg) {
+  if (length(cfg$errors)) return(p(class = "sim-help", "Fix the settings on the Simulate tab to see the stages of your design."))
+  d <- cfg$design
+  comps <- cfg$truth$components
+  cells <- d$stage1
+  package <- function(x) paste0("(", paste(num(x), collapse = ", "), ")")
+  groups <- paste(vapply(seq_len(nrow(cells)), function(i) {
+    paste0(cells$n_centers[i], if (cells$n_centers[i] == 1) " center gets " else " centers get ", package(unlist(cells[i, comps])))
+  }, ""), collapse = "; ")
+  box <- function(title, ...) div(class = "sim-stage", strong(title), lapply(list(...), function(x) div(x)))
+  arrow <- function(text) div(class = "sim-arrow", span(`aria-hidden` = "true", HTML("&rarr;")), div(class = "sim-help", text))
+  centers <- function(k, control) {
+    sprintf("%d centers of %d patients: %d control, %d intervention", d$centers[k], d$patients[k], control, d$centers[k] - control)
+  }
+  lago <- list()
+  for (k in seq_len(d$stages)) {
+    if (k > 1) lago <- c(lago, list(arrow(if (k == 2) "recommend from stage 1" else paste("recommend from stages 1 to", k - 1))))
+    lago <- c(lago, list(box(paste("Stage", k), centers(k, d$n_control[k]),
+      if (k == 1) groups else "every intervention center gets the recommended package")))
+  }
+  lago <- c(lago, list(arrow("all stages"), box("Final analysis", "the tests on the data of all stages", "the final recommended package")))
+  fixed <- lapply(seq_len(d$stages)[-1], function(k) {
+    tags$li(sprintf("Stage %d: %s, the stage-1 packages again.", k, centers(k, sim_fixed_controls(d, k))))
+  })
+  tagList(
+    div(class = "sim-stages", role = "list", `aria-label` = "The stages of the LAGO trial", lapply(lago, function(x) tagAppendAttributes(x, role = "listitem"))),
+    if (length(fixed)) div(class = "mt-2", p(class = "mb-1", "The fixed design has the same stage 1, then:"), tags$ul(fixed))
+  )
+}
+
+num_mc <- function(x, se) ifelse(is.na(x), "", ifelse(is.na(se) | se == 0, num(x), paste0(num(x), " (\u00b1 ", num(se, 2), ")")))
 
 success_table <- function(success) {
   margins <- unique(success$margin)
@@ -606,6 +658,8 @@ server <- function(input, output, session) {
       if (!is.null(rv$notice)) div(class = "alert alert-info py-2", rv$notice)
     )
   })
+
+  output$stage_diagram <- renderUI(stage_diagram(current_d()))
 
   output$truth_card <- renderUI({
     cfg <- current_d()
@@ -753,24 +807,31 @@ server <- function(input, output, session) {
       card(card_header("In plain words"), lapply(plain_words(s, cfg), p)),
       if (s$n_runs > 0) card(card_header(result_title("power")), tests_table(s$tests, "Power"),
         p(class = "sim-help", primary_method_note(cfg$design)),
-        lapply(c("lago_minus_fixed", "mcse"), function(k) p(class = "sim-help", strong(help_results[[k]]$label, ": "), help_results[[k]]$help))),
+        lapply(c("lago_minus_fixed", "mcse"), function(k) p(class = "sim-help", strong(paste0(help_results[[k]]$label, ": ")), help_results[[k]]$help))),
       if (s$n_null > 0) card(card_header(result_title("type1")), tests_table(s$tests, "Type I error")),
       if (!is.null(s$success)) card(card_header(result_title("success")), success_table(s$success),
         p(class = "sim-help", help_results$success_margins$help)),
       if (!is.null(rec)) card(card_header(result_title("recommendations")), html_table(
-        data.frame(rec$recommendation, num_mc(rec$outcome_mean, rec$outcome_mean_mcse), paste0(num(rec$outcome_low), " to ", num(rec$outcome_high)),
-                   pct_mc(rec$reach_goal, rec$reach_goal_mcse), num_mc(rec$extra_cost, rec$extra_cost_mcse), pct(rec$shrunk),
-                   pct(rec$power_goal_unreachable), pct(rec$failed),
+        data.frame(rec$recommendation, num_mc(rec$outcome_mean, rec$outcome_mean_mcse),
+                   ifelse(is.na(rec$outcome_low) | is.na(rec$outcome_high), "",
+                          paste0(num_mc(rec$outcome_low, rec$outcome_low_mcse), " to ", num_mc(rec$outcome_high, rec$outcome_high_mcse))),
+                   pct_mc(rec$reach_goal, rec$reach_goal_mcse), num_mc(rec$extra_cost, rec$extra_cost_mcse), pct_mc(rec$shrunk, rec$shrunk_mcse),
+                   pct_mc(rec$power_goal_unreachable, rec$power_goal_unreachable_mcse), pct_mc(rec$failed, rec$failed_mcse),
                    stringsAsFactors = FALSE),
         c("Package", "True outcome", "Middle 95%", "Reaches goal", "Extra cost", "Shrunk", "Power goal out of reach", "Failed")),
-        lapply(c("extra_cost", "shrunk", "power_goal_unreachable", "failed"), function(k) p(class = "sim-help", strong(help_results[[k]]$label, ": "), help_results[[k]]$help)),
+        lapply(c("middle_95", "extra_cost", "shrunk", "power_goal_unreachable", "failed"), function(k) p(class = "sim-help", strong(paste0(help_results[[k]]$label, ": ")), help_results[[k]]$help)),
         layout_columns(col_widths = c(6, 6), plotOutput("plot_outcome", height = 320), plotOutput("plot_packages", height = 320))),
       if (!is.null(s$effects)) card(card_header(result_title("effects")), html_table(
-        data.frame(s$effects$component, num(s$effects$true_effect), num(s$effects$target), num(s$effects$bias), num(s$effects$empirical_sd),
-                   num(s$effects$mean_model_se), num(s$effects$mean_cr2_se), pct(s$effects$coverage_model), pct(s$effects$coverage_cr2),
+        data.frame(s$effects$component, num(s$effects$true_effect), num(s$effects$target), num_mc(s$effects$bias, s$effects$bias_mcse),
+                   num(s$effects$empirical_sd), num(s$effects$mean_model_se), num(s$effects$mean_cr2_se),
+                   pct_mc(s$effects$coverage_model, s$effects$coverage_model_mcse), pct_mc(s$effects$coverage_cr2, s$effects$coverage_cr2_mcse),
                    stringsAsFactors = FALSE),
         c("Component", "True effect", "Target (approx.)", "Bias", "Spread (SD)", "Model SE", "Cluster-robust SE", "Coverage (model)", "Coverage (robust)")),
         p(class = "sim-help", "Effects are on the link scale: log odds ratios for a binary outcome. The target is the value a fit that ignores the centers' random effects tends to, by the approximation of Zeger, Liang and Albert (1988), which can be a few percent off with a large ICC, so a small bias can come from the approximation.")),
+      if (!is.null(s$trial_cost)) card(card_header(result_title("trial_cost")), html_table(
+        data.frame(c("LAGO", "Fixed design", "LAGO minus fixed"), num_mc(s$trial_cost$estimate, s$trial_cost$mcse), stringsAsFactors = FALSE),
+        c("Design", "Mean trial cost")),
+        p(class = "sim-help", help_results$trial_cost$help)),
       if (nrow(s$warnings)) card(card_header(result_title("warnings")), html_table(s$warnings, c("Warning", "Times")))
     )
   })
