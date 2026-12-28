@@ -70,6 +70,19 @@ sim_cost <- function(settings, x) {
   total
 }
 
+# The cost of the packages that centers are asked to deliver (a matrix, one
+# row per center), for the trial cost. A component planned at 0 is not
+# delivered, so it costs nothing, not even the constant term of its cost.
+sim_delivery_cost <- function(settings, x) {
+  x <- matrix(x, ncol = length(settings$costs))
+  total <- 0
+  for (p in seq_along(settings$costs)) {
+    used <- x[, p] > 0
+    if (any(used)) total <- total + sum(sim_cost(replace(settings, "costs", list(settings$costs[p])), x[used, p]))
+  }
+  total
+}
+
 # The stage-1 package the recommendation of stage 2 shrinks toward when the
 # goal looks out of reach: the package itself, or the mean of the factorial
 # cells, weighted by their centers, inside the bounds.

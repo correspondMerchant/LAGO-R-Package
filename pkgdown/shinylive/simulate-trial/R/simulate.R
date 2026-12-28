@@ -208,7 +208,8 @@ sim_final <- function(data, truth, design, settings, shrink_to, recommend = TRUE
   centers <- sim_center_table(data, comps, characteristic, truth$outcome_type)
   outcome <- if (truth$outcome_type == "binary") "proportion" else "y"
   primary <- sim_test_center_means(centers, outcome, method)
-  fit <- sim_fit_components(centers, comps, characteristic, isTRUE(design$adjust_period) && design$stages > 1, truth$outcome_type)
+  fit <- sim_fit_components(centers, comps, characteristic, isTRUE(design$adjust_period) && design$stages > 1, truth$outcome_type,
+                            patient_data = if (truth$outcome_type == "continuous") data)
   naive <- sim_test_two_arm(centers, outcome, truth$outcome_type, data)
   list(final = final, primary = primary, fit = fit, naive = naive)
 }
@@ -226,8 +227,10 @@ sim_replicate <- function(truth, design, settings, seed, replicate, recommend_fi
   lago_data <- NULL
   package <- NULL
   recs <- list()
+  lago_cost <- 0
   for (k in seq_len(stages)) {
     planned <- sim_planned(design, k, draws[[k]], package, comps)
+    lago_cost <- lago_cost + sim_delivery_cost(settings, planned)
     lago_data <- rbind(lago_data, sim_stage_data(truth, design, draws[[k]], k, planned))
     if (k < stages) {
       step <- sim_recommend(lago_data, truth, design, settings, k, if (is.null(package)) shrink_to else package, TRUE)
@@ -246,10 +249,12 @@ sim_replicate <- function(truth, design, settings, seed, replicate, recommend_fi
   # the fixed design: the stage-1 packages in every stage, with LAGO's
   # control centers, or with stage 1's control fraction ("repeat_stage1")
   fixed_data <- NULL
+  fixed_cost <- 0
   for (k in seq_len(stages)) {
     d <- draws[[k]]
     if (k > 1) d$control <- sort(d$order[seq_len(sim_fixed_controls(design, k))])
     planned <- if (k == 1) sim_planned(design, 1, d, NULL, comps) else sim_planned_fixed(design, k, d, comps)
+    fixed_cost <- fixed_cost + sim_delivery_cost(settings, planned)
     fixed_data <- rbind(fixed_data, sim_stage_data(truth, design, d, k, planned))
   }
   fixed <- sim_final(fixed_data, truth, design, settings, shrink_to, recommend_final,
@@ -277,6 +282,7 @@ sim_replicate <- function(truth, design, settings, seed, replicate, recommend_fi
     row[[paste0(arm, "_cr2")]] <- res$fit$wald_cr2_reject
     row[[paste0(arm, "_wald_model")]] <- res$fit$wald_model_reject
     row[[paste0(arm, "_naive")]] <- res$naive$reject
+    row[[paste0(arm, "_trial_cost")]] <- if (arm == "lago") lago_cost else fixed_cost
   }
   row$warnings <- paste(unique(unlist(c(lapply(recs, `[[`, "warnings"), lago$final$warnings))), collapse = " | ")
   as.data.frame(row, stringsAsFactors = FALSE)

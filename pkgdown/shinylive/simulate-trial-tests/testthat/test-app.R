@@ -196,3 +196,33 @@ test_that("a new success margin re-summarizes the runs, without new runs", {
     expect_equal(nrow(rv$runs), 3)
   })
 })
+
+test_that("the text of the page has no spelling errors", {
+  testthat::skip_if_not_installed("hunspell")
+  # every string of the page's R files with two words or more, or one word
+  # with a capital letter (the labels), less the CSS, the CSS classes and the
+  # format codes, checked against US English and the words in the WORDLIST
+  # beside these tests
+  files <- c(file.path(app_dir, "app.R"), list.files(file.path(app_dir, "R"), pattern = "[.]R$", full.names = TRUE))
+  words <- readLines(file.path(app_dir, "..", "simulate-trial-tests", "WORDLIST"))
+  bad <- character(0)
+  checked <- character(0)
+  for (f in files) {
+    data <- utils::getParseData(parse(f, keep.source = TRUE))
+    strings <- data$id[data$token == "STR_CONST"]
+    text <- vapply(utils::getParseText(data, strings), function(x) eval(parse(text = x)), "")
+    text <- text[!grepl("[{}]", text) & (grepl("[A-Za-z]+ [A-Za-z]+", text) | grepl("^[A-Z][a-z]+", text))]
+    text <- gsub("%[-+#0]?[0-9.]*[sdfgeix]", " ", text)
+    text <- gsub("(^|\\s)(btn|mb|mt|ms|me|py|px|gap|d|alert|table|sim)(-[a-z0-9]+)+(?=\\s|$)", " ", text, perl = TRUE)
+    checked <- c(checked, text)
+    found <- unlist(hunspell::hunspell(text, dict = hunspell::dictionary("en_US", add_words = words)))
+    if (length(found)) bad <- c(bad, paste0(basename(f), ": ", found))
+  }
+  expect_identical(unique(bad), character(0))
+  # the check sees the labels, the text of the stage diagram and the
+  # hyphenated words of the sentences
+  expect_true(all(c("Shrunk", "Glossary", "every intervention center gets the recommended package") %in% checked))
+  expect_true(any(grepl("cluster-robust", checked, fixed = TRUE)))
+  # "Centre" is in the WORDLIST only for the title of a paper
+  expect_length(grep("[Cc]entre", checked), 1)
+})
