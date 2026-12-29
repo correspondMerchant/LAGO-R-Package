@@ -1,10 +1,10 @@
 # Tests of the simulation engine of the experimental page. They run natively,
 # with the LAGOtrials package installed, by run-tests.R. helper-p3.R has the P3 design.
 
-test_that("Gauss-Hermite gives the moments of a standard normal", {
-  expect_equal(sum(sim_gh$w), 1)
-  expect_equal(sum(sim_gh$w * sim_gh$z^2), 1)
-  expect_equal(sum(sim_gh$w * sim_gh$z^4), 3)
+test_that("the integration grid gives the moments of a standard normal", {
+  expect_equal(sum(sim_nodes$w), 1)
+  expect_equal(sum(sim_nodes$w * sim_nodes$z^2), 1)
+  expect_equal(sum(sim_nodes$w * sim_nodes$z^4), 3)
 })
 
 test_that("the marginal outcome averages over the center effects and inverts", {

@@ -25,6 +25,9 @@
 args <- commandArgs(trailingOnly = TRUE)
 n <- if (length(args)) as.integer(args[1]) else 1000L
 script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
+# without the package every recommendation fails, and a failed one keeps the
+# stage-1 package, so the results would look fine and be wrong
+stopifnot(requireNamespace("LAGOtrials", quietly = TRUE))
 app_dir <- normalizePath(file.path(dirname(script), "..", "..", "simulate-trial"))
 e <- new.env(parent = globalenv())
 for (f in list.files(file.path(app_dir, "R"), pattern = "[.]R$", full.names = TRUE)) sys.source(f, envir = e)
@@ -55,6 +58,7 @@ for (stage2_control in c(2, 4)) {
   report(null_runs, "Type I error", c("Naive test of the components" = "4.7% (chi-square on 2 df)",
                                       "Naive two-arm test (package)" = "3.1% (two-sided at 5%)"))
   runs <- e$sim_run(truth, design, settings, n, seed = 20261227)
+  stopifnot(mean(is.na(runs$error2)) > 0.95)
   report(runs, "Power", c("Naive test of the components" = "99%", "Naive two-arm test (package)" = "93% (two-sided)"))
   eff <- e$sim_summary_effects(runs, truth)
   cat(sprintf("  Coverage of the model-based 95%% interval of %s: %.1f%% (paper: 94%%)\n", eff$component, 100 * eff$coverage_model), sep = "")

@@ -185,6 +185,9 @@ sim_recommend <- function(data, truth, design, settings, stage, shrink_to, next_
     ))
   }
   rec <- as.numeric(result$rec_int)
+  # the optimizer can leave a component at 1e-14 instead of 0. A center is not
+  # asked to deliver that, so it is 0 for the delivery and the costs.
+  rec[settings$lower <= 0 & abs(rec) < 1e-6 * pmax(1, settings$upper - settings$lower)] <- 0
   list(
     rec = stats::setNames(rec, comps),
     shrunk = isTRUE(result$shrinking_method_used),
@@ -244,7 +247,7 @@ sim_replicate <- function(truth, design, settings, seed, replicate, recommend_fi
     }
   }
   lago <- sim_final(lago_data, truth, design, settings, package, recommend_final,
-                    method = sim_primary_method(design$control_fraction, design$patients))
+                    method = sim_primary_method(design$n_control / design$centers, design$patients))
 
   # the fixed design: the stage-1 packages in every stage, with LAGO's
   # control centers, or with stage 1's control fraction ("repeat_stage1")

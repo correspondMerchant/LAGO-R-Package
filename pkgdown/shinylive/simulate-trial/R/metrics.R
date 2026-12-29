@@ -126,7 +126,7 @@ sim_summary_recommendations <- function(runs, truth, design, settings, oracle, s
   }
   for (k in seq_len(design$stages - 1) + 1) {
     add(paste("Stage", k, "package (LAGO)"), paste0("rec", k, "_"), part[[paste0("shrunk", k)]], part[[paste0("error", k)]],
-        part[[paste0("unreachable", k)]])
+        if (!is.null(settings$power_goal)) part[[paste0("unreachable", k)]])
   }
   add("Final package (LAGO)", "lago_final_", part$lago_final_shrunk, part$lago_final_error)
   add("Final package (fixed design)", "fixed_final_", part$fixed_final_shrunk, part$fixed_final_error)
@@ -222,13 +222,17 @@ sim_summary_trial_cost <- function(runs) {
   )
 }
 
-# How often each kind of warning of the package came up, in the LAGO runs.
+# In how many LAGO trials each kind of warning of the package came up, the
+# null runs included. A run counts once for each kind. A value at the end of a warning, such as the observed
+# mean, is dropped, so one kind of warning is one row.
 sim_summary_warnings <- function(runs) {
-  w <- unlist(strsplit(runs$warnings[nzchar(runs$warnings)], " | ", fixed = TRUE))
-  if (!length(w)) return(data.frame(warning = character(0), times = integer(0)))
-  kind <- sub("(:|\\.\\s|\\.$|\n).*$", "", trimws(w))
-  counts <- sort(table(kind), decreasing = TRUE)
-  data.frame(warning = names(counts), times = as.integer(counts), stringsAsFactors = FALSE)
+  kinds <- lapply(strsplit(runs$warnings[nzchar(runs$warnings)], " | ", fixed = TRUE), function(w) {
+    kind <- sub("(:|\\.\\s|\\.$|\n).*$", "", trimws(w))
+    unique(sub(", which is [-+0-9.e]+$", "", kind))
+  })
+  if (!length(kinds)) return(data.frame(warning = character(0), runs = integer(0)))
+  counts <- sort(table(unlist(kinds)), decreasing = TRUE)
+  data.frame(warning = names(counts), runs = as.integer(counts), stringsAsFactors = FALSE)
 }
 
 # Everything, for the page.

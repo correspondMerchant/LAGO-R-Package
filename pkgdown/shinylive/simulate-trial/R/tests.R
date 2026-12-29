@@ -42,6 +42,8 @@ sim_cr2_coef <- function(xt, u, bread, coef) {
 }
 
 # Which primary test a design uses, chosen from the design before any data.
+# `control_fraction` is the share of centers that are controls after rounding
+# to whole centers, as the variance depends on the real counts.
 # The pooled-variance t test is exact when every center's outcome has the
 # same variance under the null, and its arm coefficient has the right
 # variance whenever the stages either have the same control fraction or the
@@ -78,9 +80,15 @@ sim_test_center_means <- function(centers, outcome, method = c("hc2", "pooled"))
     se <- cr2$se
     df <- cr2$df
   }
-  t <- beta[["arm"]] / se
-  list(estimate = beta[["arm"]], statistic = t, df = df,
-       reject = is.finite(t) && is.finite(df) && df > 0 && t > stats::qt(0.975, df))
+  # rounding errors are not an effect or a spread: with every center at 100%,
+  # both are 0 and nothing is found, and with a perfect split of the arms the
+  # statistic is infinite and an effect is found
+  tiny <- 1e-10 * max(abs(y))
+  estimate <- if (abs(beta[["arm"]]) <= tiny) 0 else beta[["arm"]]
+  if (is.finite(se) && se <= tiny) se <- 0
+  t <- estimate / se
+  list(estimate = estimate, statistic = t, df = df,
+       reject = !is.na(t) && is.finite(df) && df > 0 && t > stats::qt(0.975, df))
 }
 
 # The fit of the components on the center table, and the cluster-robust (CR2)
@@ -94,7 +102,7 @@ sim_test_center_means <- function(centers, outcome, method = c("hc2", "pooled"))
 # from the patient-level fit (`patient_data`), as in the package and the
 # papers: the center-level fit estimates the residual variance from the
 # centers alone, on few degrees of freedom, so its chi-square test finds too
-# many effects (8.5% against 5% in Simulation 3 of the continuous outcome
+# many effects (5.9% against 3.4% in Simulation 3 of the continuous outcome
 # paper).
 sim_fit_components <- function(centers, components, characteristic, period, outcome_type, patient_data = NULL) {
   terms <- c(components, characteristic, if (period) "factor(period)")
@@ -159,11 +167,12 @@ sim_test_two_arm <- function(centers, outcome, outcome_type, patient_data = NULL
   if (outcome_type == "binary") {
     n1 <- sum(centers$center_sample_size[treat])
     n0 <- sum(centers$center_sample_size[!treat])
-    p1 <- sum(centers$proportion[treat] * centers$center_sample_size[treat]) / n1
-    p0 <- sum(centers$proportion[!treat] * centers$center_sample_size[!treat]) / n0
+    events <- round(centers$proportion * centers$center_sample_size)
+    p1 <- sum(events[treat]) / n1
+    p0 <- sum(events[!treat]) / n0
     se <- sqrt(p1 * (1 - p1) / n1 + p0 * (1 - p0) / n0)
     z <- (p1 - p0) / se
-    return(list(statistic = z, reject = is.finite(z) && z > stats::qnorm(0.975)))
+    return(list(statistic = z, reject = !is.na(z) && z > stats::qnorm(0.975)))
   }
   y1 <- patient_data$y[patient_data$group == "treatment"]
   y0 <- patient_data$y[patient_data$group == "control"]

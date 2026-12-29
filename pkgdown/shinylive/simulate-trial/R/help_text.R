@@ -36,7 +36,7 @@ help_glossary <- list(
   "Type I error" = "The chance that a test finds an effect that is not there.",
   "MC standard error" = "How much a simulated result could move if the simulation ran again with another seed. It shrinks as you add runs.",
   "Oracle (best package)" = "The cheapest package that really reaches the goal. The simulation knows it, because it knows the truth. A real trial does not.",
-  "Shrinking" = "What the package does when the data suggest that no package within the bounds reaches the goal: it moves the recommendation back toward the stage-1 package.",
+  "Shrinking" = "What the package does when the data suggest that no package within the bounds reaches the goal: it moves the recommendation back toward the package of the stage before. For the stage 2 recommendation and the fixed design, that is the stage-1 package, or the average of the stage-1 groups.",
   "Fixed design" = "A trial with the same centers and patients that keeps the stage-1 packages to the end, without learning. Its later stages repeat the stage-1 groups in the same proportions, with the control fraction of the LAGO trial or, if you choose, of stage 1."
 )
 
@@ -65,7 +65,7 @@ help_inputs <- list(
   comp_name = list(
     label = "Name",
     help = "A short name for the component, such as visits.",
-    more = "Use letters, numbers and underscores. The name labels the results."
+    more = "Use letters, numbers and underscores. The name labels the results. A few names, such as center or cost, are taken by the analysis, and the page asks for another."
   ),
   comp_effect = list(
     label = "Effect per unit",
@@ -241,7 +241,7 @@ help_results <- list(
   ),
   test_primary = list(
     label = "Center-level test (primary)",
-    help = "Compares the average outcome of intervention and control centers, within each stage. It treats each center as one observation, so the ICC does not make it find too many effects. When every stage has the same control fraction, or the same number of patients per center, it is the usual t test with the number of centers, less the number of stages, less 1, degrees of freedom. Otherwise a stage with noisier centers would get the wrong weight, so it uses a robust standard error (HC2, with Bell-McCaffrey degrees of freedom), which keeps its level but has less power with few centers. The results say which one a design uses."
+    help = "Compares the average outcome of intervention and control centers, within each stage. It treats each center as one observation, so the ICC does not make it find too many effects. When every stage has the same control fraction, after rounding to whole centers, or the same number of patients per center, it is the usual t test with the number of centers, less the number of stages, less 1, degrees of freedom. Otherwise a stage with noisier centers would get the wrong weight, so it uses a robust standard error (HC2, with Bell-McCaffrey degrees of freedom), which keeps its level but has less power with few centers. The results say which one a design uses."
   ),
   test_cr2 = list(
     label = "Cluster-robust test of the components",
@@ -277,7 +277,7 @@ help_results <- list(
   ),
   shrunk = list(
     label = "Shrunk",
-    help = "How often the data suggested that no package reaches the goal, so the recommendation moved back toward the stage-1 package."
+    help = "How often the data suggested that no package reaches the goal, so the recommendation moved back toward the package of the stage before (the stage-1 package, or the average of the stage-1 groups, for stage 2 and the fixed design)."
   ),
   power_goal_unreachable = list(
     label = "Power goal out of reach",
@@ -301,7 +301,7 @@ help_results <- list(
   ),
   warnings = list(
     label = "Package warnings",
-    help = "How often the package gave each kind of warning in the simulated analyses. Many warnings that a component is not significant are normal with small stages."
+    help = "In how many simulated LAGO trials the package gave each kind of warning, the null runs included. A run counts once for each kind, even when more than one of its stages gave it. Many warnings that a component is not significant are normal with small stages."
   ),
   mcse = list(
     label = "MC standard error",
