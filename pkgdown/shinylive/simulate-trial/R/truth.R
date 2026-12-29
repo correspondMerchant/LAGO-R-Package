@@ -3,19 +3,16 @@
 # Everything here is plain base R, so the same code runs in the browser
 # (webR) and in a normal R session.
 
-# Gauss-Hermite nodes and weights for E[f(Z)] with Z ~ N(0, 1), by the
-# Golub-Welsch method: the eigenvalues of the Jacobi matrix of the Hermite
-# polynomials are the nodes, and the squared first components of its
-# eigenvectors the weights, which then sum to 1.
-sim_gauss_hermite <- function(n = 40) {
-  i <- seq_len(n - 1)
-  jacobi <- matrix(0, n, n)
-  jacobi[cbind(i, i + 1)] <- sqrt(i / 2)
-  jacobi[cbind(i + 1, i)] <- sqrt(i / 2)
-  e <- eigen(jacobi, symmetric = TRUE)
-  list(z = e$values * sqrt(2), w = e$vectors[1, ]^2)
+# Points and weights for E[f(Z)] with Z ~ N(0, 1): even steps of 0.05 from -10
+# to 10, weighted by the normal density. For smooth functions this is as good
+# as Gauss-Hermite quadrature, and it stays accurate for the steep curves of a
+# large ICC, where 40 Gauss-Hermite nodes are too far apart.
+sim_normal_grid <- function(points = 401, limit = 10) {
+  z <- seq(-limit, limit, length.out = points)
+  w <- stats::dnorm(z)
+  list(z = z, w = w / sum(w))
 }
-sim_gh <- sim_gauss_hermite()
+sim_nodes <- sim_normal_grid()
 
 # The marginal outcome: the outcome on the outcome scale, averaged over the
 # center random intercept b ~ N(0, sigma^2). For a binary outcome this is
@@ -23,14 +20,16 @@ sim_gh <- sim_gauss_hermite()
 sim_marginal <- function(eta, sigma, outcome_type) {
   if (outcome_type == "continuous") return(eta)
   if (sigma == 0) return(stats::plogis(eta))
-  as.vector(stats::plogis(outer(eta, sigma * sim_gh$z, "+")) %*% sim_gh$w)
+  as.vector(stats::plogis(outer(eta, sigma * sim_nodes$z, "+")) %*% sim_nodes$w)
 }
 
 # The linear predictor whose marginal outcome is p.
 sim_marginal_inverse <- function(p, sigma, outcome_type) {
   if (outcome_type == "continuous") return(p)
   if (sigma == 0) return(stats::qlogis(p))
-  stats::uniroot(function(e) sim_marginal(e, sigma, "binary") - p, c(-40, 40), tol = 1e-12)$root
+  # a larger sigma pulls the marginal rate toward 0.5, so a rate near 0 or 1
+  # needs a wider search
+  stats::uniroot(function(e) sim_marginal(e, sigma, "binary") - p, c(-1, 1) * (40 + 10 * sigma), tol = 1e-12)$root
 }
 
 # The ICC on the outcome scale of a binary outcome whose marginal rate is p,
@@ -39,8 +38,8 @@ sim_marginal_inverse <- function(p, sigma, outcome_type) {
 sim_icc_outcome <- function(sigma, p) {
   if (sigma == 0) return(0)
   eta <- sim_marginal_inverse(p, sigma, "binary")
-  rates <- stats::plogis(eta + sigma * sim_gh$z)
-  sum(sim_gh$w * (rates - p)^2) / (p * (1 - p))
+  rates <- stats::plogis(eta + sigma * sim_nodes$z)
+  sum(sim_nodes$w * (rates - p)^2) / (p * (1 - p))
 }
 
 # The sd of the random intercept that gives an ICC.
@@ -50,7 +49,7 @@ sim_sigma_from_icc <- function(icc, outcome_type, icc_scale, control_outcome, re
   # on the logit scale, the patient-level variance is pi^2 / 3
   if (icc_scale == "latent") return(sqrt(icc * (pi^2 / 3) / (1 - icc)))
   stats::uniroot(
-    function(s) sim_icc_outcome(s, control_outcome) - icc, c(1e-6, 20), tol = 1e-10
+    function(s) sim_icc_outcome(s, control_outcome) - icc, c(1e-6, 100), tol = 1e-10
   )$root
 }
 

@@ -7,7 +7,7 @@
 # beta' x >= `need` for the components. For linear costs this is a linear
 # program, solved exactly by filling the components in order of effect per
 # unit of cost (Nevo, Lok and Spiegelman 2021, section 2.5). For other costs
-# the oracle searches a fine grid.
+# the oracle searches a grid, then a finer one around its best point.
 sim_oracle <- function(truth, settings, grid_points = NULL) {
   beta <- truth$effects
   p <- length(beta)
@@ -46,14 +46,22 @@ sim_oracle <- function(truth, settings, grid_points = NULL) {
                 max_outcome = max_outcome, unique = unique))
   }
 
-  # a grid fine enough to place the optimum within 0.5% of each range
   if (is.null(grid_points)) grid_points <- if (p <= 2) 401 else 81
-  axes <- lapply(seq_len(p), function(q) seq(lower[q], upper[q], length.out = grid_points))
-  grid <- as.matrix(expand.grid(axes))
-  ok <- as.vector(grid %*% beta) >= need - 1e-12
-  costs <- sim_cost(settings, grid[ok, , drop = FALSE])
-  i <- which.min(costs)
-  x <- grid[ok, , drop = FALSE][i, ]
-  list(x = stats::setNames(as.vector(x), names(beta)), cost = costs[i], reachable = TRUE,
+  search <- function(from, to, points) {
+    grid <- as.matrix(expand.grid(lapply(seq_len(p), function(q) seq(from[q], to[q], length.out = points))))
+    grid <- grid[as.vector(grid %*% beta) >= need - 1e-12, , drop = FALSE]
+    costs <- sim_cost(settings, grid)
+    i <- which.min(costs)
+    list(x = as.vector(grid[i, ]), cost = costs[i])
+  }
+  best <- search(lower, upper, grid_points)
+  # a second grid, 2 steps to each side of the best point, which it contains
+  step <- (upper - lower) / (grid_points - 1)
+  for (round in 1:2) {
+    near <- search(pmax(best$x - 2 * step, lower), pmin(best$x + 2 * step, upper), 41)
+    if (length(near$cost) && near$cost < best$cost) best <- near
+    step <- step / 10
+  }
+  list(x = stats::setNames(best$x, names(beta)), cost = best$cost, reachable = TRUE,
        max_outcome = max_outcome, unique = NA)
 }

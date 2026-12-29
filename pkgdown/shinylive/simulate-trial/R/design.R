@@ -120,6 +120,12 @@ sim_check <- function(truth, design, settings) {
     )
   }
   if (any(design$patients < 2)) add_error("Each center needs at least 2 patients.")
+  # a continuous outcome is analyzed with one row per patient, so it is slower
+  most <- if (truth$outcome_type == "binary") 1e6 else 1e5
+  if (sum(as.numeric(design$centers) * design$patients) > most) {
+    add_error("The page allows up to ", format(most, big.mark = ",", scientific = FALSE), " patients in all stages together for a ",
+              truth$outcome_type, " outcome, to keep each run short in the browser.")
+  }
   if (sum(design$centers) > 400) {
     add_error("The page allows up to 400 centers in all stages together, to keep each run short in the browser.")
   }
@@ -172,9 +178,18 @@ sim_check <- function(truth, design, settings) {
       )
     }
   }
+  terms <- 1 + p + !is.null(truth$characteristic)
+  if (design$centers[1] < terms) {
+    add_error(
+      "Stage 1 has ", design$centers[1], " centers, but its model has ", terms, " terms (the control level, each component",
+      if (!is.null(truth$characteristic)) " and the center characteristic", "), so it could not recommend a package for stage 2. ",
+      "Add centers to stage 1."
+    )
+  }
   if (length(errors)) return(list(errors = errors, warnings = warnings))
 
-  cells <- as.matrix(design$stage1[, comps, drop = FALSE])
+  # a group with no centers delivers nothing, so it does not count here
+  cells <- as.matrix(design$stage1[design$stage1$n_centers > 0, comps, drop = FALSE])
   if (any(sweep(cells, 2, settings$lower) < -1e-9) || any(sweep(cells, 2, settings$upper) > 1e-9)) {
     add_warning("A stage-1 package is outside the bounds. The recommendations will stay inside them.")
   }
@@ -188,7 +203,12 @@ sim_check <- function(truth, design, settings) {
       " different package(s) besides control. Use a factorial start, with groups of centers ",
       "that get different packages."
     )
-    if (all(sd == 0)) {
+    unused <- comps[colSums(abs(cells)) == 0]
+    if (length(unused)) {
+      # a component planned at 0 is not delivered, so nothing varies it
+      add_error("No center of stage 1 gets ", paste(unused, collapse = " or "), ", so stage 1 cannot learn what it does. ",
+                "Give it an amount above 0 in at least one stage-1 group.")
+    } else if (all(sd == 0)) {
       add_error(message)
     } else {
       add_warning(message, " Here only the delivery variation tells them apart, which a trial cannot plan on.")
@@ -204,7 +224,7 @@ sim_check <- function(truth, design, settings) {
   # the fixed design repeats the stage-1 groups; when a later stage's
   # intervention centers do not split evenly among them, each run gives the
   # leftover centers to groups at random
-  n_groups <- nrow(design$stage1)
+  n_groups <- sum(design$stage1$n_centers > 0)
   share <- design$stage1$n_centers / sum(design$stage1$n_centers)
   uneven <- vapply(seq_len(design$stages)[-1], function(k) {
     n_treat <- design$centers[k] - sim_fixed_controls(design, k)
@@ -232,6 +252,13 @@ sim_check <- function(truth, design, settings) {
   }
   if (any(design$confounding != 0) && truth$sigma_b == 0) {
     add_warning("Confounding links delivery to the center random effect, so it has no effect when the ICC is 0.")
+  }
+  flat <- comps[vapply(settings$costs, function(v) all(v[-1] == 0), logical(1))]
+  if (length(flat)) {
+    add_warning(
+      "The cost of ", paste(flat, collapse = " and "), " is the same at every amount, so the recommendation has no cost ",
+      "reason to use less of it. With cubic costs, the first number is a fixed cost: for a cost of 8 per unit, enter 0, 8."
+    )
   }
   oracle <- sim_oracle(truth, settings)
   if (!oracle$reachable) {

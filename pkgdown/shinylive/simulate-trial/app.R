@@ -36,7 +36,7 @@ presets <- list(
     comp_stage1_1 = 1, comp_delivery_sd_1 = 0,
     comp_name_2 = "x2", comp_effect_2 = 1.161834, comp_lower_2 = 0, comp_upper_2 = 8, comp_cost_2 = "0, 2, -0.2, 0.1",
     comp_stage1_2 = 4, comp_delivery_sd_2 = 0,
-    comp_name_3 = "x3", comp_effect_3 = 1, comp_lower_3 = 0, comp_upper_3 = 1, comp_cost_3 = "1", comp_stage1_3 = 0, comp_delivery_sd_3 = 0,
+    comp_name_3 = "x3", comp_effect_3 = 1, comp_lower_3 = 0, comp_upper_3 = 1, comp_cost_3 = "0, 1", comp_stage1_3 = 0, comp_delivery_sd_3 = 0,
     use_characteristic = FALSE, char_mean = 0, char_sd = 1, char_effect = 1,
     icc = 0, trend = 1, residual_sd = 1,
     stages = 2, centers = "4, 4", patients = "40, 40", control_fraction = "0.25, 0.5",
@@ -204,6 +204,7 @@ ui <- page_navbar(
       .sim-progress { height: 0.8rem; background: #e9ecef; border-radius: 0.4rem; overflow: hidden; }
       .sim-progress > div { height: 100%; background: #0d6efd; }
       .sim-too-high { color: #b02a37; font-weight: 600; }
+      .sim-stale { color: #b02a37; }
       .sim-component .card-header { font-weight: 600; }
       table.sim-table td, table.sim-table th { padding: 0.2rem 0.5rem; }
       .sim-stages { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
@@ -278,8 +279,8 @@ ui <- page_navbar(
         tags$li("Bui MT and others. Addressing Confounding by Indication Through (Un)Measured Centre Characteristics in LAGO Trials. arXiv:2604.13276.")
       ),
       p("The center-level and cluster-robust tests, the marginal targets and the checks were chosen with two statistical reviews of this page's plan, and its code was reviewed twice more."),
-      p("Validation against Scenario 1a of the power goal paper, the first example, with 2000 runs (MC standard errors in brackets; the paper's 2000 runs have about \u00b1 1.0). The paper's test is the naive two-arm test, which the package reports. With the paper's comparator (stage 1 repeated), its power is 71.4% (\u00b1 1.0) for the LAGO design against the paper's 68.8%, and 60.2% (\u00b1 1.1) for the fixed design against the paper's 59.2%. The page's primary center-level test has less power in this small design: 41.1% for LAGO and 27.7% for the fixed design. With the fixed design that keeps LAGO's control fraction, the naive test's power is about the same as LAGO's (74% for both in 500 runs), so in this example most of LAGO's gain over the paper's comparator comes from splitting stage 2 evenly between the arms."),
-      p("Validation against Simulation 3 of the continuous outcome paper, with 2000 runs (MC standard errors in brackets). The paper does not say how stage 2 splits its 8 centers, so the check runs 2 control centers, as in stage 1, and 4. With no effect, the naive test of the components finds an effect in 5.0% (\u00b1 0.5) and 5.8% (\u00b1 0.5) of LAGO trials, against the paper's 4.7%, and the model-based intervals cover the effects in 94% to 95% of trials, against the paper's 94%. Its power is 96.3% (\u00b1 0.4) and 98.2% (\u00b1 0.3), below the paper's 99%, which may come from the split of stage 2 or from the check giving each stage-1 group 2 centers where the paper draws each center's group at random. The page's primary center-level test keeps its level in both (2.1% and 2.9%, against 2.5%)."),
+      p("Validation against Scenario 1a of the power goal paper, the first example, with 2000 runs (MC standard errors in brackets; the paper's 2000 runs have about \u00b1 1.0). The paper's test is the naive two-arm test, which the package reports. With the paper's comparator (stage 1 repeated), its power is 73.0% (\u00b1 1.0) for the LAGO design against the paper's 68.8%, and 61.5% (\u00b1 1.1) for the fixed design against the paper's 59.2%. The page's primary center-level test has less power in this small design: 43.6% for LAGO and 29.1% for the fixed design. With the fixed design that keeps LAGO's control fraction, the naive test's power is about the same as LAGO's (71.9% against 73.0%), so in this example most of LAGO's gain over the paper's comparator comes from splitting stage 2 evenly between the arms."),
+      p("Validation against Simulation 3 of the continuous outcome paper, with 2000 runs (MC standard errors in brackets). The paper does not say how stage 2 splits its 8 centers, so the check runs 2 control centers, as in stage 1, and 4. With no effect, the naive test of the components finds an effect in 3.4% (\u00b1 0.4) and 4.8% (\u00b1 0.5) of LAGO trials, against the paper's 4.7%, and the model-based intervals cover the effects in 94% to 95% of trials, against the paper's 94%. Its power is 97.0% (\u00b1 0.4) and 98.9% (\u00b1 0.2), against the paper's 99%. The first split is a little lower on both, which may come from the split of stage 2 or from the check giving each stage-1 group 2 centers where the paper draws each center's group at random. The page's primary center-level test keeps its level in both (2.1% and 2.9%, against 2.5%)."),
       p(tags$a(href = "../index.html", "The LAGOtrials package"))
     )
   )
@@ -292,7 +293,7 @@ parse_numbers <- function(text, what) {
   parts <- trimws(strsplit(as.character(text), ",")[[1]])
   parts <- parts[nzchar(parts)]
   x <- suppressWarnings(as.numeric(parts))
-  if (!length(x) || any(is.na(x))) stop(what, " must be numbers separated by commas.", call. = FALSE)
+  if (!length(x) || any(!is.finite(x))) stop(what, " must be numbers separated by commas.", call. = FALSE)
   x
 }
 
@@ -325,8 +326,15 @@ read_number <- function(input, id, label, min = -Inf, max = Inf, above = NULL, b
 whole_numbers <- function(x, what, min) {
   if (any(abs(x - round(x)) > 1e-9)) stop(what, " must be whole numbers.", call. = FALSE)
   if (any(x < min)) stop(what, " must be at least ", min, ".", call. = FALSE)
+  if (any(x > 1e6)) stop(what, " must be at most 1,000,000.", call. = FALSE)
   as.integer(round(x))
 }
+
+# Names a component cannot have: columns of the simulated data and results,
+# variables of the fits, and names lago_optimization() refuses. Most of them
+# would fail, and some would give wrong results without a message.
+taken_names <- c("center", "period", "group", "proportion", "center_sample_size", "y", "events", "non_events", "n", "n_centers",
+                 "cost", "CI_lower_bound", "CI_upper_bound", "shrunk", "error", "characteristic", paste0("period", 2:4))
 
 build_config <- function(input) {
   tryCatch({
@@ -337,7 +345,9 @@ build_config <- function(input) {
     names_ <- vapply(ids, function(i) trimws(input[[paste0("comp_name_", i)]] %||% ""), character(1))
     if (any(!grepl("^[A-Za-z][A-Za-z0-9_]*$", names_))) stop("Each component name must start with a letter, and use only letters, numbers and underscores.", call. = FALSE)
     if (anyDuplicated(names_)) stop("Each component needs its own name.", call. = FALSE)
-    if (any(names_ == "characteristic")) stop("The name characteristic is taken by the center characteristic. Use another name.", call. = FALSE)
+    # make.names() changes the words R reserves, such as if and TRUE
+    taken <- names_[names_ %in% taken_names | names_ != make.names(names_)]
+    if (length(taken)) stop("The name ", taken[1], " is taken by the analysis. Use another name for the component.", call. = FALSE)
     comp_label <- function(what, i) paste0(what, " of ", names_[i])
     raw_effects <- vapply(ids, function(i) {
       read_number(input, paste0("comp_effect_", i), comp_label(if (binary) "The odds ratio" else "The effect", i),
@@ -373,7 +383,7 @@ build_config <- function(input) {
     if (any(fraction < 0 | fraction >= 1)) stop("The control fraction must be at least 0 and below 1.", call. = FALSE)
     if (identical(input$stage1_mode, "one")) {
       stage1 <- stats::setNames(vapply(ids, function(i) {
-        read_number(input, paste0("comp_stage1_", i), comp_label("The stage-1 amount", i))
+        read_number(input, paste0("comp_stage1_", i), comp_label("The stage-1 amount", i), min = 0)
       }, numeric(1)), names_)
     } else {
       lines <- trimws(strsplit(input$stage1_groups %||% "", "\n")[[1]])
@@ -383,6 +393,7 @@ build_config <- function(input) {
       if (any(lengths(rows) != p + 1)) stop("Each stage-1 group needs ", p, " amount(s) and then a number of centers.", call. = FALSE)
       stage1 <- as.data.frame(do.call(rbind, rows))
       names(stage1) <- c(names_, "n_centers")
+      if (any(as.matrix(stage1[names_]) < 0)) stop("The amounts of the stage-1 groups must be at least 0.", call. = FALSE)
       stage1$n_centers <- whole_numbers(stage1$n_centers, "The numbers of centers of the stage-1 groups", 0)
     }
     sd <- vapply(ids, function(i) read_number(input, paste0("comp_delivery_sd_", i), comp_label("The delivery variation", i), min = 0), numeric(1))
@@ -390,7 +401,7 @@ build_config <- function(input) {
     design <- sim_design(stages, centers, patients, fraction, stage1, delivery_sd = sd, confounding = confounding,
                          adjust_period = isTRUE(input$adjust_period),
                          fixed_comparator = if (identical(input$fixed_comparator, "repeat_stage1")) "repeat_stage1" else "same_split")
-    lower <- vapply(ids, function(i) read_number(input, paste0("comp_lower_", i), comp_label("The lower bound", i)), numeric(1))
+    lower <- vapply(ids, function(i) read_number(input, paste0("comp_lower_", i), comp_label("The lower bound", i), min = 0), numeric(1))
     upper <- vapply(ids, function(i) read_number(input, paste0("comp_upper_", i), comp_label("The upper bound", i)), numeric(1))
     costs <- lapply(ids, function(i) {
       v <- parse_numbers(input[[paste0("comp_cost_", i)]], paste("The cost of", names_[i]))
@@ -408,7 +419,8 @@ build_config <- function(input) {
     settings <- sim_settings(
       lower, upper, costs, goal,
       power_goal = power_goal,
-      power_goal_approach = input$power_goal_approach %||% "unconditional",
+      # without a power goal the approach changes nothing, so it is left out
+      power_goal_approach = if (is.null(power_goal)) "unconditional" else input$power_goal_approach %||% "unconditional",
       target_z = if (is.na(target)) NULL else target
     )
     runs <- list(
@@ -445,6 +457,9 @@ pct <- function(x, digits = 1) ifelse(is.na(x), "", paste0(formatC(100 * x, form
 pct_mc <- function(x, se) ifelse(is.na(x), "", ifelse(is.na(se) | se == 0, pct(x), paste0(pct(x), " (\u00b1 ", formatC(100 * se, format = "f", digits = 1), ")")))
 num <- function(x, digits = 3) ifelse(is.na(x), "", trimws(formatC(x, format = "fg", digits = digits)))
 
+# A number the user gave, shown as they gave it, not rounded.
+exact <- function(x) format(x, digits = 10, scientific = FALSE, trim = TRUE)
+
 html_table <- function(df, header) {
   tags$table(class = "table table-sm sim-table",
     tags$thead(tags$tr(lapply(header, tags$th))),
@@ -476,20 +491,21 @@ plain_words <- function(s, cfg) {
     l <- get("Power", "Center-level test (primary)", "LAGO")
     f <- get("Power", "Center-level test (primary)", "Fixed")
     out <- c(out, sprintf(
-      "The primary test found that the package works in %s of %d simulated LAGO trials (give or take %s points), against %s for the fixed design.",
-      pct(l$estimate), s$n_runs, formatC(100 * l$mcse, format = "f", digits = 1), pct(f$estimate)
+      "The primary test found that the package works in %s of %d simulated LAGO trials%s, against %s for the fixed design.",
+      pct(l$estimate), s$n_runs,
+      if (is.na(l$mcse) || l$mcse == 0) "" else sprintf(" (give or take %s points)", formatC(100 * l$mcse, format = "f", digits = 1)), pct(f$estimate)
     ))
     rec <- s$recommendations
     fin <- rec[rec$recommendation == "Final package (LAGO)", ]
     out <- c(out, sprintf(
       "The final recommended package really reached the goal of %s in %s of the trials. Its true outcome was %s on average%s.",
-      num(cfg$settings$outcome_goal), pct(fin$reach_goal), num(fin$outcome_mean),
-      if (is.na(fin$outcome_low) || is.na(fin$outcome_high)) "" else sprintf(", and between %s and %s in the middle 95%% of trials", num(fin$outcome_low), num(fin$outcome_high))
+      exact(cfg$settings$outcome_goal), pct(fin$reach_goal), num(fin$outcome_mean, 4),
+      if (is.na(fin$outcome_low) || is.na(fin$outcome_high)) "" else sprintf(", and between %s and %s in the middle 95%% of trials", num(fin$outcome_low, 4), num(fin$outcome_high, 4))
     ))
     sc <- s$success[s$success$chosen, , drop = FALSE]
     out <- c(out, sprintf(
       "Both together, P(success) with a margin of %s, happened in %s of LAGO trials and %s of fixed design trials.",
-      num(sc$margin[1]), pct(sc$estimate[sc$design == "LAGO"]), pct(sc$estimate[sc$design == "Fixed"])
+      exact(sc$margin[1]), pct(sc$estimate[sc$design == "LAGO"]), pct(sc$estimate[sc$design == "Fixed"])
     ))
   }
   if (s$n_null > 0) {
@@ -509,7 +525,7 @@ plain_words <- function(s, cfg) {
 
 primary_method_note <- function(design) {
   name <- c(pooled = "the usual t test", hc2 = "the robust (HC2) t test")
-  lago <- sim_primary_method(design$control_fraction, design$patients)
+  lago <- sim_primary_method(design$n_control / design$centers, design$patients)
   fixed <- sim_primary_method(sim_fixed_fractions(design), design$patients)
   if (lago == fixed) return(paste0("The center-level test of this design is ", name[[lago]], " for both designs."))
   paste0("The center-level test of this design is ", name[[lago]], " for LAGO and ", name[[fixed]], " for the fixed design.")
@@ -522,8 +538,8 @@ stage_diagram <- function(cfg) {
   if (length(cfg$errors)) return(p(class = "sim-help", "Fix the settings on the Simulate tab to see the stages of your design."))
   d <- cfg$design
   comps <- cfg$truth$components
-  cells <- d$stage1
-  package <- function(x) paste0("(", paste(num(x), collapse = ", "), ")")
+  cells <- d$stage1[d$stage1$n_centers > 0, , drop = FALSE]
+  package <- function(x) paste0("(", paste(vapply(x, exact, ""), collapse = ", "), ")")
   groups <- paste(vapply(seq_len(nrow(cells)), function(i) {
     paste0(cells$n_centers[i], if (cells$n_centers[i] == 1) " center gets " else " centers get ", package(unlist(cells[i, comps])))
   }, ""), collapse = "; ")
@@ -548,19 +564,34 @@ stage_diagram <- function(cfg) {
   )
 }
 
-num_mc <- function(x, se) ifelse(is.na(x), "", ifelse(is.na(se) | se == 0, num(x), paste0(num(x), " (\u00b1 ", num(se, 2), ")")))
+num_mc <- function(x, se, digits = 3) ifelse(is.na(x), "", ifelse(is.na(se) | se == 0, num(x, digits), paste0(num(x, digits), " (\u00b1 ", num(se, 2), ")")))
 
 success_table <- function(success) {
   margins <- unique(success$margin)
   rows <- lapply(margins, function(m) {
     part <- success[abs(success$margin - m) < 1e-12, , drop = FALSE]
     get <- function(d) part[part$design == d, , drop = FALSE]
-    label <- paste0("Within ", num(m), " of the goal", if (isTRUE(part$chosen[1])) " (your margin)" else "")
+    label <- paste0("Within ", exact(m), " of the goal", if (isTRUE(part$chosen[1])) " (your margin)" else "")
     if (m == 0) label <- paste0("Reaches the goal", if (isTRUE(part$chosen[1])) " (your margin)" else "")
     c(label, pct_mc(get("LAGO")$estimate, get("LAGO")$mcse), pct_mc(get("Fixed")$estimate, get("Fixed")$mcse),
       pct_mc(get("LAGO minus fixed")$estimate, get("LAGO minus fixed")$mcse))
   })
   html_table(as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE), c("Final package", "LAGO", "Fixed design", "LAGO minus fixed"))
+}
+
+# The recommendations. The power goal has a column only when there is one.
+recommendations_table <- function(rec, power_goal) {
+  ends <- ifelse(is.na(rec$outcome_low) | is.na(rec$outcome_high), "",
+                 paste0(num_mc(rec$outcome_low, rec$outcome_low_mcse, 4), " to ", num_mc(rec$outcome_high, rec$outcome_high_mcse, 4)))
+  columns <- list(
+    "Package" = rec$recommendation, "True outcome" = num_mc(rec$outcome_mean, rec$outcome_mean_mcse, 4), "Middle 95%" = ends,
+    "Reaches goal" = pct_mc(rec$reach_goal, rec$reach_goal_mcse), "Extra cost" = num_mc(rec$extra_cost, rec$extra_cost_mcse),
+    "Shrunk" = pct_mc(rec$shrunk, rec$shrunk_mcse),
+    "Power goal out of reach" = if (power_goal) pct_mc(rec$power_goal_unreachable, rec$power_goal_unreachable_mcse),
+    "Failed" = pct_mc(rec$failed, rec$failed_mcse)
+  )
+  columns <- columns[!vapply(columns, is.null, logical(1))]
+  html_table(as.data.frame(columns, stringsAsFactors = FALSE), names(columns))
 }
 
 # A warning when many recommendations failed: the trial then kept the
@@ -581,6 +612,12 @@ failure_summary <- function(runs, cfg) {
   ), pct(mean(failed)), top)
 }
 
+# What a plot shows when every recommendation it would draw failed.
+empty_plot <- function() {
+  graphics::plot.new()
+  graphics::text(0.5, 0.5, "No recommendation to show: they all failed.")
+}
+
 outcome_plot <- function(runs, cfg) {
   truth <- cfg$truth
   comps <- truth$components
@@ -595,9 +632,14 @@ outcome_plot <- function(runs, cfg) {
     ok <- stats::complete.cases(x)
     sim_true_outcome(truth, x[ok, , drop = FALSE], z)
   })
+  if (!any(is.finite(unlist(values)))) return(empty_plot())
+  goal <- cfg$settings$outcome_goal
+  # the axis covers the goal, which can be above every package, and leaves
+  # room below the boxes for the legend
+  range_y <- range(unlist(values), goal, finite = TRUE)
   graphics::boxplot(values, ylab = "True outcome at the target center", main = "The true outcome of each recommended package",
-                    col = "#cfe2ff", border = "#084298", outline = TRUE)
-  graphics::abline(h = cfg$settings$outcome_goal, col = "#b02a37", lty = 2, lwd = 2)
+                    ylim = range_y - c(0.15 * diff(range_y), 0), col = "#cfe2ff", border = "#084298", outline = TRUE)
+  graphics::abline(h = goal, col = "#b02a37", lty = 2, lwd = 2)
   graphics::legend("bottomright", "Outcome goal", col = "#b02a37", lty = 2, lwd = 2, bty = "n")
 }
 
@@ -605,15 +647,21 @@ package_plot <- function(runs, cfg, oracle) {
   comps <- cfg$truth$components
   part <- runs[!runs$null, , drop = FALSE]
   x <- as.matrix(part[, paste0("lago_final_", comps), drop = FALSE])
+  if (!any(is.finite(x))) return(empty_plot())
   if (length(comps) == 1) {
-    graphics::hist(x[, 1], main = "The final recommended packages", xlab = comps[1], col = "#cfe2ff", border = "#084298")
+    bars <- graphics::hist(x[, 1], plot = FALSE)
+    graphics::plot(bars, xlim = range(bars$breaks, if (oracle$reachable) oracle$x), main = "The final recommended packages",
+                   xlab = comps[1], col = "#cfe2ff", border = "#084298")
     if (oracle$reachable) graphics::abline(v = oracle$x[1], col = "#b02a37", lwd = 2)
     return(invisible())
   }
-  graphics::plot(x[, 1], x[, 2], xlab = comps[1], ylab = comps[2], main = "The final recommended packages",
-                 xlim = c(cfg$settings$lower[1], cfg$settings$upper[1]), ylim = c(cfg$settings$lower[2], cfg$settings$upper[2]),
+  # a stage-1 package can be outside the bounds, so the axes cover both
+  cells <- as.matrix(cfg$design$stage1[cfg$design$stage1$n_centers > 0, comps[1:2], drop = FALSE])
+  limits <- function(q) range(cfg$settings$lower[q], cfg$settings$upper[q], cells[, q])
+  graphics::plot(x[, 1], x[, 2], xlab = comps[1], ylab = comps[2],
+                 main = paste0("The final recommended packages", if (length(comps) > 2) " (first 2 components)"),
+                 xlim = limits(1), ylim = limits(2),
                  pch = 19, col = grDevices::adjustcolor("#084298", 0.4))
-  cells <- as.matrix(cfg$design$stage1[, comps[1:2], drop = FALSE])
   graphics::points(cells[, 1], cells[, 2], pch = 15, col = "#198754", cex = 1.4)
   leg <- "Stage-1 package"
   if (oracle$reachable) {
@@ -627,6 +675,9 @@ package_plot <- function(runs, cfg, oracle) {
 # ---------------------------------------------------------------------------
 # Server
 # ---------------------------------------------------------------------------
+notice_fix <- "Fix the settings marked in red before running."
+notice_changed <- "The settings have changed since these results. Press Run to start over with the new settings."
+
 server <- function(input, output, session) {
   rv <- reactiveValues(cfg = NULL, key = NULL, runs = NULL, running = FALSE, stopped = FALSE, next_alt = 1L, next_null = 1L,
                        want_alt = 0L, want_null = 0L, summary = NULL, summary_runs = NULL, secs_alt = NA_real_,
@@ -649,6 +700,14 @@ server <- function(input, output, session) {
 
   current <- reactive(build_config(input))
   current_d <- debounce(current, 500)
+  current_key <- reactive(config_key(current()))
+
+  # a notice about the settings goes away once it no longer holds
+  observe({
+    fixed <- !length(current()$errors)
+    same <- identical(current_key(), rv$key)
+    isolate(if ((fixed && identical(rv$notice, notice_fix)) || (same && identical(rv$notice, notice_changed))) rv$notice <- NULL)
+  })
 
   output$messages <- renderUI({
     cfg <- current_d()
@@ -667,14 +726,14 @@ server <- function(input, output, session) {
     card <- sim_truth_card(cfg$truth, cfg$design, cfg$settings)
     o <- card$outcomes
     binary <- cfg$truth$outcome_type == "binary"
-    df <- data.frame(o$item, num(o$marginal), num(o$conditional), num(o$cost), stringsAsFactors = FALSE)
+    df <- data.frame(o$item, num(o$marginal, 4), num(o$conditional, 4), num(o$cost), stringsAsFactors = FALSE)
     tagList(
       html_table(df, c("Package", "True outcome (averaged over centers)", "At a typical center", "Cost")),
       p(class = "sim-help", sprintf(
         "Goal: %s. %s ICC: %s on the outcome scale%s.",
-        num(card$goal),
+        exact(card$goal),
         if (card$oracle$reachable) paste0("The best package (oracle) is ", paste(paste(names(card$oracle$x), num(card$oracle$x)), collapse = ", "), ".")
-        else paste0("No package within the bounds reaches the goal. The best reachable outcome is ", num(card$oracle$max_outcome), "."),
+        else paste0("No package within the bounds reaches the goal. The best reachable outcome is ", num(card$oracle$max_outcome, 4), "."),
         num(card$icc_outcome), if (binary) paste0(", ", num(card$icc_latent), " on the latent scale") else ""
       )),
       if (binary && cfg$truth$sigma_b > 0) p(class = "sim-help", "Averaged over centers, the odds ratio of one unit of each component is ",
@@ -700,12 +759,12 @@ server <- function(input, output, session) {
   start <- function(fresh) {
     cfg <- build_config(input)
     if (length(cfg$errors)) {
-      rv$notice <- "Fix the settings marked in red before running."
+      rv$notice <- notice_fix
       return()
     }
     key <- config_key(cfg)
     if (!fresh && !is.null(rv$key) && !identical(key, rv$key)) {
-      rv$notice <- "The settings have changed since these results. Press Run to start over with the new settings."
+      rv$notice <- notice_changed
       return()
     }
     rv$notice <- NULL
@@ -792,7 +851,8 @@ server <- function(input, output, session) {
         "%s %d of %d runs and %d of %d null runs.%s",
         if (rv$running) "Running:" else if (rv$stopped) "Stopped:" else "Done:", done_alt, rv$want_alt, done_null, rv$want_null,
         if (rv$running) sprintf(" About %s left.", if (left > 90) paste(round(left / 60), "minutes") else paste(round(left), "seconds")) else ""
-      ))
+      )),
+      if (!identical(current_key(), rv$key)) p(class = "sim-help sim-stale", "These results are for the settings before your last change. Press Run to update them.")
     )
   })
 
@@ -811,15 +871,9 @@ server <- function(input, output, session) {
       if (s$n_null > 0) card(card_header(result_title("type1")), tests_table(s$tests, "Type I error")),
       if (!is.null(s$success)) card(card_header(result_title("success")), success_table(s$success),
         p(class = "sim-help", help_results$success_margins$help)),
-      if (!is.null(rec)) card(card_header(result_title("recommendations")), html_table(
-        data.frame(rec$recommendation, num_mc(rec$outcome_mean, rec$outcome_mean_mcse),
-                   ifelse(is.na(rec$outcome_low) | is.na(rec$outcome_high), "",
-                          paste0(num_mc(rec$outcome_low, rec$outcome_low_mcse), " to ", num_mc(rec$outcome_high, rec$outcome_high_mcse))),
-                   pct_mc(rec$reach_goal, rec$reach_goal_mcse), num_mc(rec$extra_cost, rec$extra_cost_mcse), pct_mc(rec$shrunk, rec$shrunk_mcse),
-                   pct_mc(rec$power_goal_unreachable, rec$power_goal_unreachable_mcse), pct_mc(rec$failed, rec$failed_mcse),
-                   stringsAsFactors = FALSE),
-        c("Package", "True outcome", "Middle 95%", "Reaches goal", "Extra cost", "Shrunk", "Power goal out of reach", "Failed")),
-        lapply(c("middle_95", "extra_cost", "shrunk", "power_goal_unreachable", "failed"), function(k) p(class = "sim-help", strong(paste0(help_results[[k]]$label, ": ")), help_results[[k]]$help)),
+      if (!is.null(rec)) card(card_header(result_title("recommendations")), recommendations_table(rec, !is.null(cfg$settings$power_goal)),
+        lapply(c("middle_95", "extra_cost", "shrunk", if (!is.null(cfg$settings$power_goal)) "power_goal_unreachable", "failed"),
+               function(k) p(class = "sim-help", strong(paste0(help_results[[k]]$label, ": ")), help_results[[k]]$help)),
         layout_columns(col_widths = c(6, 6), plotOutput("plot_outcome", height = 320), plotOutput("plot_packages", height = 320))),
       if (!is.null(s$effects)) card(card_header(result_title("effects")), html_table(
         data.frame(s$effects$component, num(s$effects$true_effect), num(s$effects$target), num_mc(s$effects$bias, s$effects$bias_mcse),
@@ -832,7 +886,7 @@ server <- function(input, output, session) {
         data.frame(c("LAGO", "Fixed design", "LAGO minus fixed"), num_mc(s$trial_cost$estimate, s$trial_cost$mcse), stringsAsFactors = FALSE),
         c("Design", "Mean trial cost")),
         p(class = "sim-help", help_results$trial_cost$help)),
-      if (nrow(s$warnings)) card(card_header(result_title("warnings")), html_table(s$warnings, c("Warning", "Times")))
+      if (nrow(s$warnings)) card(card_header(result_title("warnings")), html_table(s$warnings, c("Warning", "Runs")))
     )
   })
 
@@ -860,11 +914,12 @@ server <- function(input, output, session) {
   )
   observeEvent(input$load_settings, {
     values <- tryCatch(jsonlite::read_json(input$load_settings$datapath, simplifyVector = TRUE), error = function(e) NULL)
-    if (is.null(values)) {
+    known <- intersect(names(values), all_ids)
+    if (!length(known)) {
       rv$notice <- "That file is not a settings file of this page."
       return()
     }
-    apply_values(values[intersect(names(values), all_ids)])
+    apply_values(values[known])
   })
 }
 
