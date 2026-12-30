@@ -160,7 +160,8 @@ sim_recommend <- function(data, truth, design, settings, stage, shrink_to, next_
     args$power_goal_approach <- settings$power_goal_approach
     args$num_centers_in_next_stage <- design$centers[stage + 1]
     args$patients_per_center_in_next_stage <- design$patients[stage + 1]
-    icc <- sim_analysis_icc(truth, settings$outcome_goal)
+    # the trial plans with the guess about the ICC, which can be wrong
+    icc <- sim_analysis_icc(if (is.null(settings$guess)) truth else settings$guess, settings$outcome_goal)
     if (!is.null(icc)) {
       args$icc <- icc
       args$power_goal_cluster_id <- "center"

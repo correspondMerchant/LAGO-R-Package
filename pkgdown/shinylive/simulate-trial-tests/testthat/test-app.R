@@ -200,7 +200,7 @@ test_that("a new success margin re-summarizes the runs, without new runs", {
 test_that("the text of the page has no spelling errors", {
   testthat::skip_if_not_installed("hunspell")
   # every string of the page's R files with two words or more, or one word
-  # with a capital letter (the labels), less the CSS, the CSS classes and the
+  # with a capital letter (the labels), less the CSS, the HTML head, the CSS classes and the
   # format codes, checked against US English and the words in the WORDLIST
   # beside these tests
   files <- c(file.path(app_dir, "app.R"), list.files(file.path(app_dir, "R"), pattern = "[.]R$", full.names = TRUE))
@@ -211,7 +211,7 @@ test_that("the text of the page has no spelling errors", {
     data <- utils::getParseData(parse(f, keep.source = TRUE))
     strings <- data$id[data$token == "STR_CONST"]
     text <- vapply(utils::getParseText(data, strings), function(x) eval(parse(text = x)), "")
-    text <- text[!grepl("[{}]", text) & (grepl("[A-Za-z]+ [A-Za-z]+", text) | grepl("^[A-Z][a-z]+", text))]
+    text <- text[!grepl("[{}]|<meta", text) & (grepl("[A-Za-z]+ [A-Za-z]+", text) | grepl("^[A-Z][a-z]+", text))]
     text <- gsub("%[-+#0]?[0-9.]*[sdfgeix]", " ", text)
     text <- gsub("(^|\\s)(btn|mb|mt|ms|me|py|px|gap|d|alert|table|sim)(-[a-z0-9]+)+(?=\\s|$)", " ", text, perl = TRUE)
     checked <- c(checked, text)

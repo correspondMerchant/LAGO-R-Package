@@ -213,6 +213,7 @@ ui <- page_navbar(
       .sim-arrow > span { display: inline-block; font-size: 1.4em; }
       .sim-arrow .sim-help { margin-top: 0; }
       @media (max-width: 576px) {
+        .navbar-brand { font-size: 1rem; white-space: normal; max-width: calc(100% - 6rem); }
         .sim-stages { flex-direction: column; align-items: flex-start; }
         .sim-arrow { display: flex; align-items: center; gap: 0.5rem; max-width: none; padding-left: 1rem; }
         .sim-arrow > span { transform: rotate(90deg); }
@@ -235,10 +236,12 @@ ui <- page_navbar(
           actionButton("stop", "Stop")
         ),
         div(class = "sim-help mt-1", "Run starts over. Add runs adds the numbers of runs above to the results so far, with the same settings. Stop keeps what has run."),
-        div(class = "d-flex gap-2 mt-2",
+        div(class = "d-flex flex-wrap gap-2 mt-2",
+          downloadButton("save_report", "Download report", class = "btn-sm"),
           downloadButton("save_settings", "Save settings", class = "btn-sm"),
           downloadButton("save_runs", "Download runs (CSV)", class = "btn-sm")
         ),
+        div(class = "sim-help mt-1", "The report is one HTML file with a draft methods text, your settings and the results so far, including those of Compare designs and What if. Open it in a browser or a word processor."),
         fileInput("load_settings", "Load settings", accept = ".json")
       ),
       div(class = "sim-banner",
@@ -255,6 +258,8 @@ ui <- page_navbar(
       uiOutput("results")
     )
   ),
+  nav_panel("Compare designs", compare_page()),
+  nav_panel("What if", what_if_page()),
   nav_panel("How one simulated trial works",
     card(
       card_header("The stages of your design"),
@@ -273,10 +278,7 @@ ui <- page_navbar(
     card(
       p("The method is described in:"),
       tags$ul(
-        tags$li("Nevo D, Lok JJ, Spiegelman D. Analysis of \"Learn-As-You-Go\" (LAGO) studies. Annals of Statistics 2021."),
-        tags$li("Bing A, Spiegelman D, Nevo D, Lok JJ. Learn-As-you-GO (LAGO) Trials: Optimizing Treatments and Preventing Trial Failure Through Ongoing Learning. Biometrics 2025."),
-        tags$li("Bing A, Spiegelman D, Lok JJ. LAGO Trials: Optimizing Trials for Effectiveness and Power to Prevent Failed Trials. arXiv:2509.11479."),
-        tags$li("Bui MT and others. Addressing Confounding by Indication Through (Un)Measured Centre Characteristics in LAGO Trials. arXiv:2604.13276.")
+        lapply(page_references, tags$li)
       ),
       p("The center-level and cluster-robust tests, the marginal targets and the checks were chosen with two statistical reviews of this page's plan, and its code was reviewed twice more."),
       p("Validation against Scenario 1a of the power goal paper, the first example, with 2000 runs (MC standard errors in brackets; the paper's 2000 runs have about \u00b1 1.0). The paper's test is the naive two-arm test, which the package reports. With the paper's comparator (stage 1 repeated), its power is 73.0% (\u00b1 1.0) for the LAGO design against the paper's 68.8%, and 61.5% (\u00b1 1.1) for the fixed design against the paper's 59.2%. The page's primary center-level test has less power in this small design: 43.6% for LAGO and 29.1% for the fixed design. With the fixed design that keeps LAGO's control fraction, the naive test's power is about the same as LAGO's (71.9% against 73.0%), so in this example most of LAGO's gain over the paper's comparator comes from splitting stage 2 evenly between the arms."),
@@ -461,10 +463,11 @@ num <- function(x, digits = 3) ifelse(is.na(x), "", trimws(formatC(x, format = "
 exact <- function(x) format(x, digits = 10, scientific = FALSE, trim = TRUE)
 
 html_table <- function(df, header) {
-  tags$table(class = "table table-sm sim-table",
+  # on a narrow screen the table scrolls, not the page
+  div(style = "overflow-x: auto;", tags$table(class = "table table-sm sim-table",
     tags$thead(tags$tr(lapply(header, tags$th))),
     tags$tbody(lapply(seq_len(nrow(df)), function(i) tags$tr(lapply(df[i, , drop = TRUE], function(v) tags$td(HTML(as.character(v)))))))
-  )
+  ))
 }
 
 test_keys <- c("Center-level test (primary)" = "test_primary", "Cluster-robust test of the components" = "test_cr2",
@@ -594,6 +597,11 @@ recommendations_table <- function(rec, power_goal) {
   html_table(as.data.frame(columns, stringsAsFactors = FALSE), names(columns))
 }
 
+trial_cost_table <- function(cost) {
+  html_table(data.frame(c("LAGO", "Fixed design", "LAGO minus fixed"), num_mc(cost$estimate, cost$mcse), stringsAsFactors = FALSE),
+             c("Design", "Mean trial cost"))
+}
+
 # A warning when many recommendations failed: the trial then kept the
 # package it had, so the results describe a trial that did not adapt.
 failure_summary <- function(runs, cfg) {
@@ -613,9 +621,9 @@ failure_summary <- function(runs, cfg) {
 }
 
 # What a plot shows when every recommendation it would draw failed.
-empty_plot <- function() {
+empty_plot <- function(text = "No recommendation to show: they all failed.") {
   graphics::plot.new()
-  graphics::text(0.5, 0.5, "No recommendation to show: they all failed.")
+  graphics::text(0.5, 0.5, text)
 }
 
 outcome_plot <- function(runs, cfg) {
@@ -681,7 +689,9 @@ notice_changed <- "The settings have changed since these results. Press Run to s
 server <- function(input, output, session) {
   rv <- reactiveValues(cfg = NULL, key = NULL, runs = NULL, running = FALSE, stopped = FALSE, next_alt = 1L, next_null = 1L,
                        want_alt = 0L, want_null = 0L, summary = NULL, summary_runs = NULL, secs_alt = NA_real_,
-                       secs_null = NA_real_, notice = NULL)
+                       secs_null = NA_real_, notice = NULL, values = NULL)
+  all_ids <- names(default_preset)
+  current_values <- function() lapply(stats::setNames(all_ids, all_ids), function(id) input[[id]])
 
   apply_values <- function(values) {
     rv$notice <- NULL
@@ -755,11 +765,16 @@ server <- function(input, output, session) {
     rv$summary_runs <- rv$runs
   }
   observeEvent(input$success_margin, if (!isTRUE(rv$running)) summarize_now(), ignoreInit = TRUE)
+  batches <- compare_server(input, output, session, current, current_values, current_margin, main = rv)
 
   start <- function(fresh) {
     cfg <- build_config(input)
     if (length(cfg$errors)) {
       rv$notice <- notice_fix
+      return()
+    }
+    if (batches$cmp$rv$running || batches$wi$rv$running) {
+      rv$notice <- notice_busy
       return()
     }
     key <- config_key(cfg)
@@ -771,6 +786,7 @@ server <- function(input, output, session) {
     rv$stopped <- FALSE
     if (fresh || is.null(rv$key)) {
       rv$cfg <- cfg
+      rv$values <- current_values()
       rv$key <- key
       rv$runs <- NULL
       rv$summary <- NULL
@@ -846,11 +862,11 @@ server <- function(input, output, session) {
     left <- max(rv$want_alt - done_alt, 0) * ifelse(is.na(rv$secs_alt), 2, rv$secs_alt) +
       max(rv$want_null - done_null, 0) * ifelse(is.na(rv$secs_null), 1, rv$secs_null)
     tagList(
-      div(class = "sim-progress", div(style = sprintf("width: %.1f%%", 100 * share))),
+      progress_bar(share),
       p(class = "sim-help mt-1", sprintf(
-        "%s %d of %d runs and %d of %d null runs.%s",
+        "%s %d of %d runs and %d of %d null runs. %s",
         if (rv$running) "Running:" else if (rv$stopped) "Stopped:" else "Done:", done_alt, rv$want_alt, done_null, rv$want_null,
-        if (rv$running) sprintf(" About %s left.", if (left > 90) paste(round(left / 60), "minutes") else paste(round(left), "seconds")) else ""
+        if (rv$running) time_left(left) else ""
       )),
       if (!identical(current_key(), rv$key)) p(class = "sim-help sim-stale", "These results are for the settings before your last change. Press Run to update them.")
     )
@@ -882,9 +898,7 @@ server <- function(input, output, session) {
                    stringsAsFactors = FALSE),
         c("Component", "True effect", "Target (approx.)", "Bias", "Spread (SD)", "Model SE", "Cluster-robust SE", "Coverage (model)", "Coverage (robust)")),
         p(class = "sim-help", "Effects are on the link scale: log odds ratios for a binary outcome. The target is the value a fit that ignores the centers' random effects tends to, by the approximation of Zeger, Liang and Albert (1988), which can be a few percent off with a large ICC, so a small bias can come from the approximation.")),
-      if (!is.null(s$trial_cost)) card(card_header(result_title("trial_cost")), html_table(
-        data.frame(c("LAGO", "Fixed design", "LAGO minus fixed"), num_mc(s$trial_cost$estimate, s$trial_cost$mcse), stringsAsFactors = FALSE),
-        c("Design", "Mean trial cost")),
+      if (!is.null(s$trial_cost)) card(card_header(result_title("trial_cost")), trial_cost_table(s$trial_cost),
         p(class = "sim-help", help_results$trial_cost$help)),
       if (nrow(s$warnings)) card(card_header(result_title("warnings")), html_table(s$warnings, c("Warning", "Runs")))
     )
@@ -907,10 +921,24 @@ server <- function(input, output, session) {
       utils::write.csv(runs, file, row.names = FALSE)
     }
   )
-  all_ids <- names(default_preset)
+  output$save_report <- downloadHandler(
+    filename = function() "lago-simulation-report.html",
+    content = function(file) {
+      batch <- function(b) if (!is.null(b$rv$summary)) list(summary = b$rv$summary, items = b$rv$items, seed = b$rv$seed)
+      main <- if (!is.null(rv$summary)) list(cfg = rv$cfg, summary = rv$summary, runs = rv$summary_runs, values = rv$values)
+      compare <- batch(batches$cmp)
+      what_if <- batch(batches$wi)
+      text <- if (is.null(main) && is.null(compare) && is.null(what_if)) {
+        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>No results yet</title></head><body><p>No results yet. Press Run first.</p></body></html>"
+      } else {
+        report_page(main, compare, what_if, as.character(utils::packageVersion(pkg)), margin = current_margin())
+      }
+      writeLines(enc2utf8(text), file, useBytes = TRUE)
+    }
+  )
   output$save_settings <- downloadHandler(
     filename = function() "lago-simulation-settings.json",
-    content = function(file) write_settings_json(lapply(stats::setNames(all_ids, all_ids), function(id) input[[id]]), file)
+    content = function(file) write_settings_json(current_values(), file)
   )
   observeEvent(input$load_settings, {
     values <- tryCatch(jsonlite::read_json(input$load_settings$datapath, simplifyVector = TRUE), error = function(e) NULL)
