@@ -223,8 +223,9 @@ sim_summary_trial_cost <- function(runs) {
 }
 
 # In how many LAGO trials each kind of warning of the package came up, the
-# null runs included. A run counts once for each kind. A value at the end of a warning, such as the observed
-# mean, is dropped, so one kind of warning is one row.
+# null runs included. A run counts once for each kind. A value at the end of a
+# warning, such as the observed mean, is dropped, so one kind of warning is
+# one row.
 sim_summary_warnings <- function(runs) {
   kinds <- lapply(strsplit(runs$warnings[nzchar(runs$warnings)], " | ", fixed = TRUE), function(w) {
     kind <- sub("(:|\\.\\s|\\.$|\n).*$", "", trimws(w))

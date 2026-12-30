@@ -5,7 +5,7 @@
 help_intro <- c(
   "A LAGO (Learn-As-you-GO) trial runs in stages. After each stage, it looks at the data so far and recommends the package of intervention components for the next stage: the cheapest package expected to reach your outcome goal. At the end, it tests whether the package works, using the data of all stages.",
   "This page simulates such a trial many times before it starts, under guesses you give about how well each component works. In each simulated trial, the page draws the centers and patients, delivers the packages, draws the outcomes, and makes each recommendation with the same function a real LAGO analysis uses, lago_optimization() of the LAGOtrials R package. Because the page knows the truth it simulated from, it can tell how often the trial finds an effect, how good its recommended package really is, and how it compares with a fixed design that keeps the stage-1 package to the end.",
-  "Use it to compare designs: the number of stages, centers and patients, the stage-1 package, and the goals. Its numbers are only as good as your guesses, so try a pessimistic and an optimistic guess as well as your best one. It is not a sample size calculation for a protocol.",
+  "Use it to plan: the number of stages, centers and patients, the stage-1 package, and the goals. The Compare designs tab runs several designs side by side. The numbers are only as good as your guesses, so the What if tab runs your design again with each guess changed. It is not a sample size calculation for a protocol.",
   "Everything runs in your browser. Nothing you enter leaves your computer."
 )
 
@@ -226,11 +226,59 @@ help_inputs <- list(
     label = "Success margin",
     help = "How far below the goal the final package may fall and still count as a success, such as 0.02.",
     more = "Used in P(success). 0 means the final package must really reach the goal. Even a recommendation that is right on average falls just below the goal about half the time, so with a margin of 0 P(success) is at most about half the power. The results also show P(success) at a few other margins."
+  ),
+  cmp_name = list(
+    label = "Name of the design",
+    help = "A short name for the current design, such as 20 centers.",
+    more = "The name labels the design in the comparison and in the report. The first design you save is the one the others are compared with."
+  ),
+  cmp_runs = list(
+    label = "Runs per design",
+    help = "How many trials to simulate for each saved design.",
+    more = "Each run takes about 1 to 3 seconds in the browser, for each design. If you raise the number and run again, the page keeps the runs it has and adds to them. Runs of the Simulate tab with the same settings count too."
+  ),
+  wi_guesses = list(
+    label = "Guesses to change",
+    help = "Each one runs twice, once in each direction. The others stay at your guesses.",
+    more = "The design, the bounds, the costs and the goals stay the same, as they would in a real trial that starts from a wrong guess. An ICC of 0 only goes up."
+  ),
+  wi_runs = list(
+    label = "Runs per set of guesses",
+    help = "How many trials to simulate for your guesses, and for each change to them.",
+    more = "Each run takes about 1 to 3 seconds in the browser. With all guesses chosen there are 7 sets (9 for a continuous outcome), so 50 runs each can take 10 minutes or more. If you raise the number and run again, the page keeps the runs it has."
+  ),
+  wi_effects = list(
+    label = "Effects off by (%)",
+    help = "How much weaker, and how much stronger, every component could be.",
+    more = "All components change together. For a binary outcome the change is on the log odds ratio, so 25% weaker turns an odds ratio of 2 into 1.68."
+  ),
+  wi_icc = list(
+    label = "ICC off by",
+    help = "The amount to add to your ICC, and to take away from it.",
+    more = "The ICC is often the hardest number to guess. If the trial has a power goal, it still plans with your first guess of the ICC, as a real trial would."
+  ),
+  wi_control = list(
+    label = "Control rate or mean off by",
+    help = "The amount to add to the control rate (or mean), and to take away from it, such as 0.05.",
+    more = "The effects of the components stay the same, so a lower control rate makes the goal harder to reach when a higher outcome is better."
+  ),
+  wi_residual_sd = list(
+    label = "Residual SD off by (%)",
+    help = "How much larger, and how much smaller, the spread between patients could be.",
+    more = "With the same ICC, a larger residual SD also makes the centers differ more."
   )
 )
 
 # Help for each result.
 help_results <- list(
+  compare = list(
+    label = "The designs side by side",
+    help = "Power is for the center-level test (primary). The change in power is from the first design, in percentage points, paired run by run. A change smaller than about 2 of its MC standard errors can be chance. P(success) uses the success margin of the Simulate tab. Number after \u00b1: MC standard error."
+  ),
+  what_if = list(
+    label = "The design under other guesses",
+    help = "Power is for the center-level test (primary). Each change is from your guesses, in percentage points, paired run by run. In the plot, the line around each point is 2 MC standard errors to each side. A line that crosses 0 means the change can be chance. With several changes, a line can also miss 0 by chance alone, so the words use a stricter rule."
+  ),
   power = list(
     label = "Power",
     help = "The share of simulated trials in which the final test found that the package works. Higher is better. 80% is a common target."
